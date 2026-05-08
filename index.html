@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>초등 토론 타이머</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  background: #12122a;
+  color: #e0e0e0;
+  min-height: 100vh;
+}
+
+.screen { display: none; }
+.screen.active { display: flex; flex-direction: column; }
+
+/* ── SETTINGS ── */
+#settings-screen {
+  padding: 28px 20px;
+  max-width: 760px;
+  margin: 0 auto;
+  gap: 18px;
+  width: 100%;
+}
+.app-title {
+  font-size: 2rem; font-weight: bold; text-align: center;
+  color: #e94560; letter-spacing: -1px; padding: 8px 0;
+}
+.card {
+  background: #1a1a3e; border-radius: 14px;
+  padding: 20px; border: 1px solid #2a2a5a;
+}
+.card-title {
+  font-size: 1rem; color: #9090cc; margin-bottom: 14px;
+  font-weight: bold; display: flex; align-items: center; gap: 8px;
+}
+.badge {
+  background: #2a2a5a; color: #9090cc;
+  font-size: 0.8rem; padding: 2px 8px; border-radius: 10px;
+}
+input[type="text"], input[type="number"] {
+  background: #0e0e2e; border: 1px solid #3a3a6a; color: #e0e0e0;
+  padding: 9px 12px; border-radius: 8px; font-size: 1rem;
+  transition: border-color 0.2s; font-family: inherit;
+}
+input:focus { outline: none; border-color: #e94560; }
+
+/* Type toggle */
+.type-toggle {
+  display: flex; border-radius: 10px;
+  overflow: hidden; border: 1px solid #3a3a6a; margin-bottom: 16px;
+}
+.type-btn {
+  flex: 1; padding: 10px 8px; border: none;
+  background: #0e0e2e; color: #7070aa;
+  font-size: 0.9rem; font-weight: bold;
+  cursor: pointer; font-family: inherit; transition: all 0.15s;
+}
+.type-btn.on { background: #1a3a6e; color: #5dade2; }
+
+/* Participant rows */
+.p-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.p-num { color: #7070aa; font-size: 0.9rem; width: 22px; text-align: right; flex-shrink: 0; }
+.team-btn {
+  padding: 7px 13px; border: 1px solid #3a3a6a;
+  background: #0e0e2e; color: #7070aa; border-radius: 6px;
+  cursor: pointer; font-size: 0.85rem; font-weight: bold;
+  transition: all 0.15s; white-space: nowrap; font-family: inherit;
+}
+.team-btn.pro.on { background: #1a5276; color: #5dade2; border-color: #5dade2; }
+.team-btn.con.on { background: #641e16; color: #f1948a; border-color: #f1948a; }
+.del-btn {
+  padding: 7px 10px; border: 1px solid #3a3a6a;
+  background: transparent; color: #e74c3c;
+  border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+  transition: all 0.15s; font-family: inherit;
+}
+.del-btn:hover { background: #641e16; }
+.add-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+/* Buttons */
+.btn {
+  border: none; border-radius: 8px; font-size: 0.95rem;
+  cursor: pointer; font-weight: bold; padding: 9px 18px;
+  transition: opacity 0.15s; font-family: inherit;
+}
+.btn:hover { opacity: 0.85; }
+.btn:active { opacity: 0.7; transform: scale(0.98); }
+.btn-primary { background: #e94560; color: #fff; font-size: 1.1rem; padding: 12px 32px; }
+.btn-ghost { background: transparent; border: 1px solid #3a3a6a; color: #9090cc; }
+.btn-ghost.pro { border-color: #5dade2; color: #5dade2; }
+.btn-ghost.con { border-color: #f1948a; color: #f1948a; }
+.btn-sm { padding: 6px 14px; font-size: 0.85rem; }
+
+/* Stage times */
+.st-row {
+  display: flex; align-items: center;
+  gap: 10px; margin-bottom: 10px; flex-wrap: wrap;
+}
+.st-label { width: 148px; font-size: 0.9rem; color: #c0c0e0; flex-shrink: 0; }
+.st-badge {
+  font-size: 0.75rem; padding: 2px 8px;
+  border-radius: 10px; background: #2a2a5a; color: #7070aa; white-space: nowrap;
+}
+.st-inputs { display: flex; align-items: center; gap: 5px; }
+.st-inputs input { width: 58px; text-align: center; }
+.st-inputs span { color: #7070aa; font-size: 0.9rem; }
+
+.settings-footer {
+  display: flex; justify-content: space-between;
+  align-items: center; flex-wrap: wrap; gap: 10px; padding-bottom: 24px;
+}
+.footer-left { display: flex; gap: 8px; }
+
+/* ── PROGRESS ── */
+#progress-screen {
+  min-height: 100vh; align-items: center; padding: 16px 12px; gap: 10px;
+}
+
+/* Stage bar */
+.stage-bar {
+  display: flex; gap: 4px;
+  justify-content: center; flex-wrap: wrap; width: 100%; max-width: 760px;
+}
+.sdot { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.sdot-circle {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: #1a1a3e; border: 2px solid #2a2a5a;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.85rem; color: #7070aa; transition: all 0.3s;
+}
+.sdot.done .sdot-circle { background: #1e5631; border-color: #27ae60; color: #2ecc71; }
+.sdot.cur  .sdot-circle { background: #922b21; border-color: #e94560; color: #fff; transform: scale(1.2); font-weight: bold; }
+.sdot-label { font-size: 0.62rem; color: #5a5a8a; text-align: center; max-width: 52px; line-height: 1.2; }
+.sdot.cur .sdot-label { color: #e94560; }
+
+.topic-bar {
+  font-size: 1.05rem; color: #9090cc; text-align: center;
+  background: #1a1a3e; padding: 10px 20px;
+  border-radius: 8px; border: 1px solid #2a2a5a;
+  width: 100%; max-width: 700px;
+}
+.topic-bar strong { color: #e0e0ff; }
+
+.stage-title {
+  font-size: 2.2rem; font-weight: bold;
+  color: #e94560; text-align: center; letter-spacing: -1px;
+}
+.sub-info {
+  font-size: 1.8rem; text-align: center;
+  color: #e0e0ff; min-height: 2.2rem; line-height: 1.3;
+}
+.sub-label { display: block; font-size: 0.85rem; color: #9090cc; font-weight: normal; }
+
+/* Timer */
+.timer-num {
+  font-size: 7rem; font-weight: bold;
+  font-variant-numeric: tabular-nums; letter-spacing: 4px;
+  line-height: 1; color: #27ae60; transition: color 0.3s; text-align: center;
+}
+.timer-num.warn   { color: #f39c12; }
+.timer-num.danger { color: #e74c3c; }
+
+/* QA Panel */
+.qa-panel {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 12px; width: 100%; max-width: 680px;
+}
+.qa-cards { display: flex; gap: 16px; justify-content: center; width: 100%; flex-wrap: wrap; }
+.qa-card {
+  flex: 1; min-width: 200px; max-width: 280px;
+  background: #1a1a3e; border: 2px solid #2a2a5a;
+  border-radius: 14px; padding: 16px 12px; text-align: center;
+}
+.qa-card.answerer   { border-color: #e94560; }
+.qa-card.questioner { border-color: #3498db; }
+.qa-role { font-size: 0.82rem; color: #9090cc; margin-bottom: 6px; }
+.qa-name { font-size: 1.8rem; font-weight: bold; color: #e0e0ff; }
+.qa-team { font-size: 0.82rem; color: #9090cc; margin-top: 4px; }
+.q-queue { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.q-chip {
+  padding: 5px 14px; border-radius: 20px; font-size: 0.9rem;
+  border: 1px solid #2a2a5a; background: #12122a; color: #9090cc;
+}
+.q-chip.cur  { background: #1a3a6e; border-color: #3498db; color: #5dade2; font-weight: bold; }
+.q-chip.done { opacity: 0.3; }
+
+/* ── JUDGMENT PANEL ── */
+.judgment-panel {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 12px; width: 100%; max-width: 660px;
+}
+.judge-row {
+  display: flex; align-items: center; gap: 12px;
+  background: #1a1a3e; border-radius: 10px;
+  padding: 12px 16px; flex-wrap: wrap; width: 100%;
+  border: 1px solid #2a2a5a;
+}
+.judge-name {
+  min-width: 120px; font-size: 1rem;
+  color: #e0e0ff; font-weight: bold; flex-shrink: 0;
+}
+.vote-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.vote-btn {
+  padding: 8px 18px; border-radius: 8px;
+  border: 1px solid #3a3a6a; background: #0e0e2e; color: #7070aa;
+  font-size: 0.9rem; font-weight: bold;
+  cursor: pointer; font-family: inherit; transition: all 0.15s;
+}
+.vote-btn:hover { background: #1a1a3e; color: #c0c0e0; border-color: #5a5a8a; }
+.vote-btn.pro.voted { background: #1a5276; color: #5dade2; border-color: #5dade2; }
+.vote-btn.con.voted { background: #641e16; color: #f1948a; border-color: #f1948a; }
+.vote-btn.ind.voted { background: #1e4d1e; color: #2ecc71; border-color: #27ae60; }
+.result-box {
+  background: #1a1a3e; border: 2px solid #27ae60;
+  border-radius: 16px; padding: 28px 32px; text-align: center;
+  width: 100%; animation: popIn 0.4s ease;
+}
+@keyframes popIn {
+  from { opacity:0; transform:scale(0.88); }
+  to   { opacity:1; transform:scale(1); }
+}
+.result-title { font-size: 0.9rem; color: #9090cc; margin-bottom: 12px; }
+.vote-counts {
+  font-size: 1.5rem; margin-bottom: 14px;
+  display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.vc-pro  { color: #5dade2; font-weight: bold; }
+.vc-con  { color: #f1948a; font-weight: bold; }
+.vc-sep  { color: #5a5a8a; }
+.vc-item { color: #9090cc; }
+.vc-item.top { color: #2ecc71; font-weight: bold; }
+.winner-txt { font-size: 2.6rem; font-weight: bold; }
+
+/* Controls */
+.ctrl-bar { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.ctrl-btn {
+  padding: 10px 20px; border-radius: 10px;
+  border: 1px solid #3a3a6a; background: #1a1a3e; color: #c0c0e0;
+  font-size: 1rem; font-weight: bold;
+  cursor: pointer; transition: all 0.15s; font-family: inherit;
+}
+.ctrl-btn:hover  { background: #2a2a5e; }
+.ctrl-btn:active { transform: scale(0.97); }
+.ctrl-btn.paused { background: #1e4620; border-color: #27ae60; color: #2ecc71; }
+
+/* Nav buttons */
+.nav-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.nav-btn {
+  padding: 13px 36px; border-radius: 12px;
+  font-size: 1.1rem; font-weight: bold;
+  cursor: pointer; transition: all 0.15s; font-family: inherit;
+}
+.nav-btn:active { transform: scale(0.97); }
+.nav-btn.prev {
+  background: #1a1a3e; color: #9090cc; border: 2px solid #3a3a6a;
+}
+.nav-btn.prev:hover { background: #2a2a5e; }
+.nav-btn.prev:disabled { opacity: 0.25; cursor: not-allowed; transform: none; }
+.nav-btn.next { background: #1a3a6e; color: #5dade2; border: 2px solid #3498db; }
+.nav-btn.next:hover { background: #2a4a8e; }
+.nav-btn.next.finish { background: #1e4620; color: #2ecc71; border-color: #27ae60; }
+
+.fs-btn {
+  position: fixed; top: 10px; right: 10px;
+  background: #1a1a3e; border: 1px solid #2a2a5a; color: #7070aa;
+  padding: 5px 12px; border-radius: 6px;
+  cursor: pointer; font-size: 0.8rem; z-index: 50; font-family: inherit;
+}
+
+/* Modal */
+.overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.65); z-index: 100;
+  align-items: center; justify-content: center;
+}
+.overlay.show { display: flex; }
+.modal-box {
+  background: #1a1a3e; border: 1px solid #3a3a6a;
+  border-radius: 16px; padding: 32px;
+  width: 90%; max-width: 340px; text-align: center;
+}
+.modal-box h3 { font-size: 1.2rem; margin-bottom: 10px; }
+.modal-box p  { color: #9090cc; font-size: 0.95rem; margin-bottom: 24px; line-height: 1.5; }
+.modal-btns   { display: flex; gap: 10px; justify-content: center; }
+
+/* Done */
+#done-screen {
+  min-height: 100vh; align-items: center;
+  justify-content: center; text-align: center; gap: 20px;
+}
+/* ── QR PANEL ── */
+.qr-panel {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 14px;
+  background: #1a1a3e; border: 1px solid #2a2a5a;
+  border-radius: 16px; padding: 20px 28px;
+  width: 100%; max-width: 480px;
+}
+.qr-panel img {
+  width: 240px; height: 240px;
+  border-radius: 10px; background: #fff; padding: 8px;
+  display: block;
+}
+.qr-label {
+  font-size: 0.95rem; color: #9090cc; text-align: center; line-height: 1.6;
+}
+.qr-url {
+  font-size: 0.78rem; color: #5a5a8a; word-break: break-all; text-align: center;
+}
+@media (min-width: 900px) {
+  .qr-panel img { width: 300px; height: 300px; }
+}
+
+.done-msg { font-size: 3.5rem; font-weight: bold; color: #27ae60; }
+
+@media (min-width: 900px) {
+  .timer-num   { font-size: 10rem; }
+  .stage-title { font-size: 2.8rem; }
+  .sub-info    { font-size: 2.2rem; }
+  .qa-name     { font-size: 2.2rem; }
+  .nav-btn     { font-size: 1.3rem; }
+  .winner-txt  { font-size: 3.2rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══ SETTINGS ══ -->
+<div id="settings-screen" class="screen active">
+  <h1 class="app-title">초등 토론 타이머</h1>
+
+  <div class="card">
+    <div class="card-title">토론 주제</div>
+    <input type="text" id="topic-input"
+      placeholder="예: 초등학교에서 스마트폰 사용을 허용해야 한다"
+      style="width:100%">
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      토론자 <span class="badge" id="p-count">0명</span>
+    </div>
+    <div class="type-toggle">
+      <button class="type-btn on" id="type-team"  onclick="setType('team')">팀 토론 (찬성·반대)</button>
+      <button class="type-btn"    id="type-indiv" onclick="setType('individual')">개인 토론</button>
+    </div>
+    <div id="p-list"></div>
+    <div class="add-btns" id="add-btns"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      학생 기록 앱 <span class="badge">선택사항</span>
+    </div>
+    <p style="color:#7070aa;font-size:0.85rem;margin-bottom:12px;">
+      구글 앱스크립트 웹앱 URL을 입력하면 <strong style="color:#9090cc">개요서 작성 · 질의응답 준비 · 주장다지기 준비</strong> 단계에서 QR 코드가 자동 표시됩니다.<br>
+      학생들이 태블릿으로 스캔해 각 단계별 내용을 기록·제출하고, 선생님은 구글 스프레드시트에서 실시간 확인할 수 있습니다.
+    </p>
+    <input type="text" id="outline-url-input" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%">
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      판정단 <span class="badge">선택사항</span>
+    </div>
+    <p style="color:#7070aa;font-size:0.85rem;margin-bottom:12px;">
+      판정단을 추가하면 마지막에 <strong style="color:#9090cc">판정</strong> 단계가 자동으로 추가됩니다.
+    </p>
+    <div id="j-list"></div>
+    <div class="add-btns">
+      <button class="btn btn-ghost" onclick="addJudge()">+ 판정단 추가</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">단계별 시간 설정</div>
+    <div id="stage-times"></div>
+  </div>
+
+  <div class="settings-footer">
+    <div class="footer-left">
+      <button class="btn btn-ghost btn-sm" onclick="doLoad()">불러오기</button>
+      <button class="btn btn-ghost btn-sm" onclick="doSave()">저장</button>
+      <button class="btn btn-ghost btn-sm" onclick="doReset()">초기화</button>
+    </div>
+    <button class="btn btn-primary" onclick="doStart()">토론 시작 →</button>
+  </div>
+</div>
+
+<!-- ══ PROGRESS ══ -->
+<div id="progress-screen" class="screen">
+  <button class="fs-btn" onclick="toggleFS()">⛶ 전체화면</button>
+
+  <div class="stage-bar"   id="stage-bar"></div>
+  <div class="topic-bar">주제: <strong id="topic-display"></strong></div>
+  <div class="stage-title" id="stage-title"></div>
+  <div class="sub-info"    id="sub-info"></div>
+
+  <div class="timer-num" id="timer-num">00:00</div>
+
+  <div id="qa-panel"       class="qa-panel"       style="display:none"></div>
+  <div id="judgment-panel" class="judgment-panel" style="display:none"></div>
+  <div id="qr-panel"       class="qr-panel"       style="display:none">
+    <img id="qr-img" src="" alt="QR 코드">
+    <div class="qr-label" id="qr-label-text">태블릿으로 QR 코드를 스캔하세요</div>
+    <div class="qr-url" id="qr-url-text"></div>
+  </div>
+
+  <div class="ctrl-bar" id="ctrl-bar"></div>
+
+  <div class="nav-btns">
+    <button class="nav-btn prev" id="prev-btn" onclick="askPrev()">← 이전 단계</button>
+    <button class="nav-btn next" id="next-btn" onclick="askNext()">다음 단계 →</button>
+  </div>
+</div>
+
+<!-- ══ DONE ══ -->
+<div id="done-screen" class="screen">
+  <div class="done-msg">토론 완료!</div>
+  <p style="color:#9090cc;font-size:1.2rem;">모두 수고했습니다.</p>
+  <button class="btn btn-primary" onclick="goSettings()">처음으로</button>
+</div>
+
+<!-- ══ MODAL ══ -->
+<div class="overlay" id="modal">
+  <div class="modal-box">
+    <h3 id="modal-title"></h3>
+    <p  id="modal-body"></p>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary btn-sm" onclick="doConfirm()">확인</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ── STAGE DEFINITIONS ────────────────────────────────── */
+const BASE_STAGES = [
+  { type:'single',        name:'안내',           short:'안내',       def:180 },
+  { type:'single',        name:'개요서 작성',     short:'개요서',     def:600 },
+  { type:'single',        name:'토론 준비',       short:'준비',       def:300 },
+  { type:'speaker-turns', name:'주장 발표',       short:'주장',       def:120 },
+  { type:'single',        name:'질의응답 준비',   short:'QA준비',     def:180 },
+  { type:'qa-rotation',   name:'질의응답',        short:'QA',         def:180 },
+  { type:'single',        name:'주장다지기 준비', short:'다지기준비', def:180 },
+  { type:'speaker-turns', name:'주장다지기',      short:'다지기',     def:60  },
+];
+const JUDGE_STAGE = { type:'judgment', name:'판정', short:'판정' };
+
+/* ── SETTINGS STATE ───────────────────────────────────── */
+let debateType   = 'team';
+let participants = [];
+let judgeInputs  = [];
+let stageTimes   = BASE_STAGES.map(s=>s.def);
+let topicVal     = '';
+let outlineUrl   = '';
+
+/* ── DEBATE STATE ─────────────────────────────────────── */
+let players      = [];
+let judgesData   = [];
+let activeStages = [];
+let curStage     = 0;
+let timerSec     = 0;
+let paused       = false;
+let timerId      = null;
+let speakerIdx   = 0;
+let answererIdx  = 0;
+let questionerIdx= 0;
+let questioners  = [];
+let subDone      = false;
+let votes        = [];   // judgment votes: null | 'pro'|'con' | playerNumber
+
+/* ── AUDIO ────────────────────────────────────────────── */
+let actx = null;
+function beep(freq,dur,delay=0) {
+  if (!actx) return;
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.connect(g); g.connect(actx.destination);
+  o.type='sine'; o.frequency.value=freq;
+  const t=actx.currentTime+delay;
+  g.gain.setValueAtTime(0.4,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.start(t); o.stop(t+dur);
+}
+function alarm()    { beep(880,0.2); beep(880,0.2,0.28); beep(1100,0.5,0.56); }
+function warnBeep() { beep(660,0.15); }
+
+/* ── UTILS ────────────────────────────────────────────── */
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                  .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmt(s) {
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function getStageTime(si) { return stageTimes[si]; }
+function getSpeakers()    { return players; }
+function teamLabel(p) {
+  if (!p.team||p.team==='none') return '';
+  return p.team==='pro'?'찬성':'반대';
+}
+function metaOf(p) {
+  if (debateType==='team'&&p.team&&p.team!=='none') return `${p.number}번·${teamLabel(p)}`;
+  return `${p.number}번`;
+}
+
+/* ── SETTINGS: TYPE ───────────────────────────────────── */
+function setType(t) {
+  debateType=t;
+  document.getElementById('type-team') .classList.toggle('on',t==='team');
+  document.getElementById('type-indiv').classList.toggle('on',t==='individual');
+  renderPList(); renderAddBtns();
+}
+function renderAddBtns() {
+  document.getElementById('add-btns').innerHTML = debateType==='team'
+    ? `<button class="btn btn-ghost pro" onclick="addP('pro')">+ 찬성 추가</button>
+       <button class="btn btn-ghost con" onclick="addP('con')">+ 반대 추가</button>`
+    : `<button class="btn btn-ghost" onclick="addP('none')">+ 토론자 추가</button>`;
+}
+
+/* ── SETTINGS: PARTICIPANTS ───────────────────────────── */
+function renderPList() {
+  document.getElementById('p-count').textContent=`${participants.length}명`;
+  document.getElementById('p-list').innerHTML=participants.map((p,i)=>{
+    const teamBtns=debateType==='team'?`
+      <button class="team-btn pro ${p.team==='pro'?'on':''}" onclick="setTeam(${i},'pro')">찬성</button>
+      <button class="team-btn con ${p.team==='con'?'on':''}" onclick="setTeam(${i},'con')">반대</button>`:'';
+    return `<div class="p-row">
+      <span class="p-num">${i+1}</span>
+      <input type="text" value="${esc(p.name)}" placeholder="이름"
+        oninput="participants[${i}].name=this.value" style="flex:1">
+      ${teamBtns}
+      <button class="del-btn" onclick="delP(${i})">✕</button>
+    </div>`;
+  }).join('');
+}
+function addP(team) {
+  if (participants.length>=8){alert('최대 8명까지 입력 가능합니다.');return;}
+  participants.push({name:'',team}); renderPList();
+}
+function delP(i)        { participants.splice(i,1); renderPList(); }
+function setTeam(i,team){ participants[i].team=team; renderPList(); }
+
+/* ── SETTINGS: JUDGES ─────────────────────────────────── */
+function renderJudges() {
+  document.getElementById('j-list').innerHTML=judgeInputs.map((j,i)=>`
+    <div class="p-row">
+      <span class="p-num">${i+1}</span>
+      <input type="text" value="${esc(j.name)}" placeholder="판정단 이름"
+        oninput="judgeInputs[${i}].name=this.value" style="flex:1">
+      <button class="del-btn" onclick="delJudge(${i})">✕</button>
+    </div>`).join('');
+}
+function addJudge() { judgeInputs.push({name:''}); renderJudges(); }
+function delJudge(i){ judgeInputs.splice(i,1); renderJudges(); }
+
+/* ── SETTINGS: STAGE TIMES ────────────────────────────── */
+function renderStageTimes() {
+  document.getElementById('stage-times').innerHTML=BASE_STAGES.map((s,i)=>{
+    const m=Math.floor(stageTimes[i]/60), sec=stageTimes[i]%60;
+    const lbl=s.type==='single'?'전체':'1인당';
+    return `<div class="st-row">
+      <span class="st-label">${i+1}. ${s.name}</span>
+      <span class="st-badge">${lbl}</span>
+      <div class="st-inputs">
+        <input type="number" min="0" max="99" value="${m}" onchange="setMin(${i},this.value)">
+        <span>분</span>
+        <input type="number" min="0" max="59" value="${sec}" onchange="setSec(${i},this.value)">
+        <span>초</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+function setMin(i,v){ stageTimes[i]=(parseInt(v)||0)*60+(stageTimes[i]%60); }
+function setSec(i,v){ stageTimes[i]=Math.floor(stageTimes[i]/60)*60+Math.min(59,parseInt(v)||0); }
+
+/* ── SETTINGS: SAVE / LOAD / RESET ───────────────────── */
+function doSave() {
+  topicVal   = document.getElementById('topic-input').value.trim();
+  outlineUrl = document.getElementById('outline-url-input').value.trim();
+  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,debateType,judgeInputs,outlineUrl}));
+  alert('저장되었습니다.');
+}
+function doLoad() {
+  const raw=localStorage.getItem('debate');
+  if (!raw){alert('저장된 설정이 없습니다.');return;}
+  const d=JSON.parse(raw);
+  document.getElementById('topic-input').value=d.topic||'';
+  document.getElementById('outline-url-input').value=d.outlineUrl||'';
+  participants=d.participants||[];
+  stageTimes  =d.stageTimes  ||BASE_STAGES.map(s=>s.def);
+  judgeInputs =d.judgeInputs ||[];
+  outlineUrl  =d.outlineUrl  ||'';
+  setType(d.debateType||'team');
+  renderStageTimes(); renderJudges();
+}
+function doReset() {
+  if (!confirm('설정을 초기화할까요?')) return;
+  document.getElementById('topic-input').value='';
+  document.getElementById('outline-url-input').value='';
+  participants=[]; stageTimes=BASE_STAGES.map(s=>s.def);
+  judgeInputs=[]; outlineUrl='';
+  setType('team'); renderStageTimes(); renderJudges();
+}
+
+/* ── START ────────────────────────────────────────────── */
+function doStart() {
+  topicVal=document.getElementById('topic-input').value.trim();
+  if (!topicVal)                            {alert('토론 주제를 입력하세요.');          return;}
+  if (participants.length<4)                {alert('토론자를 4명 이상 입력하세요.');     return;}
+  if (participants.some(p=>!p.name.trim())) {alert('모든 토론자의 이름을 입력하세요.'); return;}
+  if (judgeInputs.some(j=>!j.name.trim()))  {alert('판정단 이름을 모두 입력하세요.');   return;}
+
+  if (debateType==='team') {
+    const pros=participants.filter(p=>p.team==='pro');
+    const cons=participants.filter(p=>p.team==='con');
+    players=[...pros,...cons].map((p,i)=>({...p,number:i+1}));
+  } else {
+    players=participants.map((p,i)=>({...p,number:i+1,team:'none'}));
+  }
+  judgesData=judgeInputs.map((j,i)=>({name:j.name,number:i+1}));
+  activeStages=[...BASE_STAGES];
+  if (judgesData.length>0) activeStages.push(JUDGE_STAGE);
+
+  outlineUrl=document.getElementById('outline-url-input').value.trim();
+  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,debateType,judgeInputs,outlineUrl}));
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  curStage=0;
+  showScreen('progress-screen');
+  initStage();
+}
+
+/* ── PROGRESS: INIT ───────────────────────────────────── */
+function initStage() {
+  clearInterval(timerId);
+  paused=false; subDone=false;
+  speakerIdx=0; answererIdx=0;
+
+  const s=activeStages[curStage];
+
+  if (s.type==='judgment') {
+    votes=new Array(judgesData.length).fill(null);
+    timerSec=0;
+    renderAll();
+    return; // 타이머 없음
+  }
+
+  buildQ();
+  timerSec=getStageTime(curStage);
+  renderAll();
+  startTimer();
+}
+
+function buildQ() {
+  questioners=players.map((_,i)=>i).filter(i=>i!==answererIdx);
+  questionerIdx=0;
+}
+
+/* ── RENDER ───────────────────────────────────────────── */
+function renderAll() { renderBar(); renderBody(); renderCtrl(); renderTimer(); renderNav(); }
+
+function renderBar() {
+  document.getElementById('stage-bar').innerHTML=activeStages.map((s,i)=>{
+    const cls=i<curStage?'done':i===curStage?'cur':'';
+    return `<div class="sdot ${cls}">
+      <div class="sdot-circle">${i+1}</div>
+      <div class="sdot-label">${s.short}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderBody() {
+  const s=activeStages[curStage];
+  document.getElementById('topic-display').textContent=topicVal;
+  document.getElementById('stage-title').textContent=s.name;
+  document.getElementById('qa-panel').style.display='none';
+  document.getElementById('judgment-panel').style.display='none';
+
+  // QR 코드: 개요서 작성 / 질의응답 준비 / 주장다지기 준비 단계에 표시
+  const QR_STAGES = {
+    '개요서 작성':    '태블릿으로 QR 코드를 스캔하여\n개요서를 작성·제출하세요',
+    '질의응답 준비':  '태블릿으로 QR 코드를 스캔하여\n질의응답 준비 내용을 기록하세요',
+    '주장다지기 준비':'태블릿으로 QR 코드를 스캔하여\n최종 주장을 기록·제출하세요',
+  };
+  const qrPanel=document.getElementById('qr-panel');
+  if (QR_STAGES[s.name] && outlineUrl) {
+    const enc=encodeURIComponent(outlineUrl);
+    document.getElementById('qr-img').src=
+      `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${enc}&format=svg`;
+    document.getElementById('qr-url-text').textContent=outlineUrl;
+    document.getElementById('qr-label-text').innerHTML=QR_STAGES[s.name].replace('\n','<br>');
+    qrPanel.style.display='flex';
+  } else {
+    qrPanel.style.display='none';
+  }
+
+  const sub=document.getElementById('sub-info');
+
+  if (s.type==='single') {
+    sub.innerHTML='';
+
+  } else if (s.type==='speaker-turns') {
+    const spkrs=getSpeakers();
+    if (subDone) {
+      sub.innerHTML=`<span class="sub-label">${s.name}</span>완료`;
+    } else {
+      const p=spkrs[speakerIdx];
+      sub.innerHTML=`
+        <span class="sub-label">${s.name} (${speakerIdx+1}/${spkrs.length}번째)</span>
+        ${esc(p.name)}
+        <span style="font-size:0.65em;color:#9090cc;">${metaOf(p)}</span>`;
+    }
+
+  } else if (s.type==='qa-rotation') {
+    sub.innerHTML='';
+    document.getElementById('qa-panel').style.display='flex';
+    renderQA();
+
+  } else if (s.type==='judgment') {
+    sub.innerHTML='';
+    document.getElementById('judgment-panel').style.display='flex';
+    renderJudgment();
+  }
+}
+
+function renderQA() {
+  const panel=document.getElementById('qa-panel');
+  if (subDone) {
+    panel.innerHTML=`<div style="font-size:1.8rem;color:#9090cc;text-align:center;">질의응답 완료</div>`;
+    return;
+  }
+  const a=players[answererIdx];
+  const qp=players[questioners[questionerIdx]];
+  const teamOf=(p)=>debateType==='team'
+    ?`${p.number}번 · ${teamLabel(p)}`:`${p.number}번`;
+
+  panel.innerHTML=`
+    <div class="qa-cards">
+      <div class="qa-card answerer">
+        <div class="qa-role">답변자 (${answererIdx+1}/${players.length})</div>
+        <div class="qa-name">${esc(a.name)}</div>
+        <div class="qa-team">${teamOf(a)}</div>
+      </div>
+      <div class="qa-card questioner">
+        <div class="qa-role">현재 질문자</div>
+        <div class="qa-name">${qp?esc(qp.name):'—'}</div>
+        <div class="qa-team">${qp?teamOf(qp):''}</div>
+      </div>
+    </div>
+    <div class="q-queue">
+      ${questioners.map((qi,idx)=>{
+        const p=players[qi];
+        const cls=idx<questionerIdx?'done':idx===questionerIdx?'cur':'';
+        return `<span class="q-chip ${cls}">${p.number}번 ${esc(p.name)}</span>`;
+      }).join('')}
+    </div>`;
+}
+
+/* ── JUDGMENT RENDER ──────────────────────────────────── */
+function renderJudgment() {
+  const panel=document.getElementById('judgment-panel');
+  const allVoted=votes.every(v=>v!==null);
+
+  const rows=judgesData.map((j,i)=>{
+    const v=votes[i];
+    let choices;
+    if (debateType==='team') {
+      choices=`
+        <button class="vote-btn pro ${v==='pro'?'voted':''}" onclick="castVote(${i},'pro')">
+          ${v==='pro'?'✓ ':''}찬성
+        </button>
+        <button class="vote-btn con ${v==='con'?'voted':''}" onclick="castVote(${i},'con')">
+          ${v==='con'?'✓ ':''}반대
+        </button>`;
+    } else {
+      choices=players.map(p=>`
+        <button class="vote-btn ind ${v===p.number?'voted':''}" onclick="castVote(${i},${p.number})">
+          ${v===p.number?'✓ ':''}${p.number}번 ${esc(p.name)}
+        </button>`).join('');
+    }
+    return `<div class="judge-row">
+      <span class="judge-name">${j.number}번 · ${esc(j.name)}</span>
+      <div class="vote-choices">${choices}</div>
+    </div>`;
+  }).join('');
+
+  let resultHtml='';
+  if (allVoted) {
+    if (debateType==='team') {
+      const proCnt=votes.filter(v=>v==='pro').length;
+      const conCnt=votes.filter(v=>v==='con').length;
+      let wtxt,wcol;
+      if      (proCnt>conCnt){wtxt='찬성 승리!';wcol='#5dade2';}
+      else if (conCnt>proCnt){wtxt='반대 승리!';wcol='#f1948a';}
+      else                   {wtxt='무승부!';    wcol='#f39c12';}
+      resultHtml=`<div class="result-box">
+        <div class="result-title">판정 결과</div>
+        <div class="vote-counts">
+          <span class="vc-pro">찬성 ${proCnt}표</span>
+          <span class="vc-sep"> · </span>
+          <span class="vc-con">반대 ${conCnt}표</span>
+        </div>
+        <div class="winner-txt" style="color:${wcol}">${wtxt}</div>
+      </div>`;
+    } else {
+      const tally={};
+      players.forEach(p=>{tally[p.number]=0;});
+      votes.forEach(v=>{if(v!=null)tally[v]=(tally[v]||0)+1;});
+      const maxV=Math.max(...Object.values(tally));
+      const winners=players.filter(p=>tally[p.number]===maxV);
+      const countHtml=players.map(p=>
+        `<span class="vc-item ${tally[p.number]===maxV?'top':''}">
+          ${p.number}번 ${esc(p.name)} <strong>${tally[p.number]}표</strong>${tally[p.number]===maxV?' ★':''}
+        </span>`).join('');
+      resultHtml=`<div class="result-box">
+        <div class="result-title">판정 결과</div>
+        <div class="vote-counts" style="font-size:1.1rem;flex-wrap:wrap;gap:16px;">${countHtml}</div>
+        <div class="winner-txt" style="color:#2ecc71;margin-top:10px;">
+          ${winners.length>1?'공동 ':''}우승: ${winners.map(p=>esc(p.name)).join(', ')}
+        </div>
+      </div>`;
+    }
+  }
+
+  panel.innerHTML=rows+resultHtml;
+}
+
+function castVote(judgeIdx,choice) {
+  const wasAllVoted=votes.every(v=>v!==null);
+  votes[judgeIdx]=choice;
+  renderJudgment();
+  if (!wasAllVoted && votes.every(v=>v!==null)) alarm();
+}
+
+/* ── TIMER ────────────────────────────────────────────── */
+function renderTimer() {
+  const el=document.getElementById('timer-num');
+  const s=activeStages[curStage];
+  if (s&&s.type==='judgment') { el.style.display='none'; return; }
+  el.style.display='';
+  el.textContent=fmt(timerSec);
+  el.className='timer-num';
+  if      (timerSec<=0)  el.classList.add('danger');
+  else if (timerSec<=30) el.classList.add('warn');
+}
+
+function renderCtrl() {
+  const s=activeStages[curStage];
+  if (s.type==='judgment') { document.getElementById('ctrl-bar').innerHTML=''; return; }
+
+  let html=`
+    <button class="ctrl-btn" onclick="addTime()">+30초</button>
+    <button class="ctrl-btn ${paused?'paused':''}" id="pbtn" onclick="togglePause()">
+      ${paused?'▶ 재시작':'⏸ 일시정지'}
+    </button>`;
+  if (s.type==='speaker-turns')
+    html+=`<button class="ctrl-btn" onclick="skipSpeaker()">다음 발표자</button>`;
+  if (s.type==='qa-rotation') {
+    html+=`<button class="ctrl-btn" onclick="doNextQ()">질문자 넘기기</button>`;
+    html+=`<button class="ctrl-btn" onclick="skipAnswerer()">다음 답변자</button>`;
+  }
+  document.getElementById('ctrl-bar').innerHTML=html;
+}
+
+function renderNav() {
+  document.getElementById('prev-btn').disabled=curStage===0;
+  const nb=document.getElementById('next-btn');
+  const isLast=curStage===activeStages.length-1;
+  nb.textContent=isLast?'토론 완료':'다음 단계 →';
+  nb.className=`nav-btn next${isLast?' finish':''}`;
+}
+
+/* ── TIMER ENGINE ─────────────────────────────────────── */
+function startTimer() {
+  clearInterval(timerId);
+  if (timerSec<=0){renderTimer();return;}
+  timerId=setInterval(tick,1000);
+}
+function tick() {
+  if (paused) return;
+  timerSec--;
+  renderTimer();
+  if (timerSec===30) warnBeep();
+  if (timerSec<=0) { clearInterval(timerId); alarm(); onEnd(); }
+}
+function onEnd() {
+  const s=activeStages[curStage];
+  if (s.type==='single') return;
+  if (s.type==='speaker-turns') {
+    const spkrs=getSpeakers();
+    if (speakerIdx+1>=spkrs.length) { subDone=true; renderBody(); }
+    else { speakerIdx++; timerSec=getStageTime(curStage); renderBody(); renderTimer(); startTimer(); }
+  } else if (s.type==='qa-rotation') {
+    if (answererIdx+1>=players.length) { subDone=true; renderQA(); }
+    else { answererIdx++; timerSec=getStageTime(curStage); buildQ(); renderBody(); renderTimer(); startTimer(); }
+  }
+}
+function togglePause() {
+  paused=!paused;
+  if (!paused&&timerSec>0) timerId=setInterval(tick,1000);
+  else clearInterval(timerId);
+  renderCtrl();
+}
+function addTime() {
+  timerSec+=30; renderTimer();
+  if (!paused&&timerSec>0){clearInterval(timerId);timerId=setInterval(tick,1000);}
+}
+function skipSpeaker() {
+  if (subDone) return;
+  clearInterval(timerId);
+  const spkrs=getSpeakers();
+  if (speakerIdx+1>=spkrs.length) { timerSec=0;subDone=true;renderBody();renderTimer();alarm(); }
+  else { speakerIdx++;timerSec=getStageTime(curStage);renderBody();renderTimer();startTimer(); }
+}
+function doNextQ() {
+  if (subDone||questionerIdx+1>=questioners.length) return;
+  questionerIdx++; renderQA();
+}
+function skipAnswerer() {
+  if (subDone) return;
+  clearInterval(timerId);
+  if (answererIdx+1>=players.length) { timerSec=0;subDone=true;renderQA();renderTimer();alarm(); }
+  else { answererIdx++;timerSec=getStageTime(curStage);buildQ();renderBody();renderTimer();startTimer(); }
+}
+
+/* ── NAVIGATION ───────────────────────────────────────── */
+let modalAction=null;
+
+function askNext() {
+  const isLast=curStage===activeStages.length-1;
+  document.getElementById('modal-title').textContent=isLast?'토론을 완료할까요?':'다음 단계로 이동할까요?';
+  document.getElementById('modal-body').textContent=isLast
+    ?'토론이 종료됩니다.'
+    :`"${activeStages[curStage+1].name}" 단계로 이동합니다.`;
+  modalAction=isLast?'done':'next';
+  document.getElementById('modal').classList.add('show');
+}
+function askPrev() {
+  if (curStage===0) return;
+  document.getElementById('modal-title').textContent='이전 단계로 돌아갈까요?';
+  document.getElementById('modal-body').textContent=
+    `"${activeStages[curStage-1].name}" 단계로 이동합니다.\n해당 단계가 처음부터 다시 시작됩니다.`;
+  modalAction='prev';
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+function doConfirm() {
+  closeModal();
+  if      (modalAction==='next'){curStage++;initStage();}
+  else if (modalAction==='prev'){curStage--;initStage();}
+  else { clearInterval(timerId);alarm();setTimeout(alarm,900);showScreen('done-screen'); }
+}
+function toggleFS() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+}
+function goSettings() { clearInterval(timerId); showScreen('settings-screen'); }
+
+/* ── INIT ─────────────────────────────────────────────── */
+setType(debateType);
+renderStageTimes();
+renderJudges();
+</script>
+</body>
+</html>

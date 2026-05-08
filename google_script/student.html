@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>토론 기록 앱</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  background: #f4f6fb;
+  color: #2c3e50;
+  min-height: 100vh;
+  font-size: 16px;
+}
+
+.app-header {
+  background: #3b5bdb;
+  color: #fff;
+  padding: 16px 20px;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: bold;
+  letter-spacing: -0.5px;
+}
+
+.container { max-width: 640px; margin: 0 auto; padding: 16px; }
+
+/* ── 이름 입력 ── */
+.name-section {
+  background: #fff;
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.name-section label {
+  font-weight: bold;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  color: #555;
+}
+.name-section input {
+  flex: 1;
+  border: 1.5px solid #d0d7de;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 1rem;
+  font-family: inherit;
+  color: #2c3e50;
+  background: #f8fafc;
+  transition: border-color 0.2s;
+}
+.name-section input:focus { outline: none; border-color: #3b5bdb; background: #fff; }
+.name-ok-btn {
+  padding: 10px 16px;
+  background: #3b5bdb;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.name-ok-btn:hover { background: #2f4ecf; }
+
+.name-badge {
+  display: none;
+  background: #e8edff;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  color: #3b5bdb;
+  font-weight: bold;
+  align-items: center;
+  gap: 8px;
+}
+.name-badge.show { display: flex; }
+.change-btn {
+  background: none; border: none;
+  color: #888; font-size: 0.8rem;
+  cursor: pointer; font-family: inherit;
+  text-decoration: underline;
+}
+
+/* ── 탭 ── */
+.tabs {
+  display: flex;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+}
+.tab-btn {
+  flex: 1;
+  padding: 13px 6px;
+  border: none;
+  background: #fff;
+  color: #888;
+  font-size: 0.85rem;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+  border-bottom: 3px solid transparent;
+  line-height: 1.3;
+}
+.tab-btn.on { color: #3b5bdb; border-bottom-color: #3b5bdb; background: #f0f4ff; }
+
+/* ── 폼 카드 ── */
+.form-card {
+  background: #fff;
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+}
+.form-card h3 {
+  font-size: 1rem;
+  color: #3b5bdb;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-card h3 .badge {
+  font-size: 0.75rem;
+  background: #e8edff;
+  color: #3b5bdb;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: normal;
+}
+
+.field-group { margin-bottom: 14px; }
+.field-group label {
+  display: block;
+  font-size: 0.85rem;
+  color: #666;
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+.field-group textarea {
+  width: 100%;
+  border: 1.5px solid #d0d7de;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 80px;
+  color: #2c3e50;
+  background: #f8fafc;
+  transition: border-color 0.2s;
+  line-height: 1.5;
+}
+.field-group textarea:focus { outline: none; border-color: #3b5bdb; background: #fff; }
+
+/* 입장 토글 */
+.stance-toggle {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.stance-btn {
+  flex: 1;
+  padding: 11px;
+  border: 2px solid #d0d7de;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #888;
+  font-size: 0.95rem;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+  text-align: center;
+}
+.stance-btn.pro.on { background: #ebf5ff; border-color: #3498db; color: #2471a3; }
+.stance-btn.con.on { background: #fdf0f0; border-color: #e74c3c; color: #c0392b; }
+
+/* 제출 버튼 */
+.submit-btn {
+  width: 100%;
+  padding: 14px;
+  background: #3b5bdb;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s;
+  margin-top: 4px;
+}
+.submit-btn:hover { background: #2f4ecf; }
+.submit-btn:active { transform: scale(0.99); }
+.submit-btn:disabled { background: #b0bec5; cursor: not-allowed; }
+
+/* 상태 메시지 */
+.status-msg {
+  text-align: center;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  margin-top: 10px;
+  display: none;
+}
+.status-msg.ok   { background: #e8f5e9; color: #2e7d32; display: block; }
+.status-msg.err  { background: #fce4ec; color: #c62828; display: block; }
+.status-msg.wait { background: #e3f2fd; color: #1565c0; display: block; }
+
+/* ── 내 기록 ── */
+.records-section { margin-top: 4px; }
+.records-toggle {
+  width: 100%;
+  padding: 12px;
+  background: #f4f6fb;
+  border: 1.5px solid #d0d7de;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: bold;
+  color: #555;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+  transition: all 0.15s;
+}
+.records-toggle:hover { background: #e8edff; border-color: #3b5bdb; color: #3b5bdb; }
+
+.records-list { margin-top: 12px; display: none; }
+.records-list.show { display: block; }
+.record-item {
+  background: #fff;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  border-left: 4px solid #3b5bdb;
+}
+.record-meta {
+  font-size: 0.8rem;
+  color: #888;
+  margin-bottom: 8px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.record-stage {
+  font-weight: bold;
+  color: #3b5bdb;
+  font-size: 0.85rem;
+}
+.record-field { font-size: 0.88rem; color: #444; margin-bottom: 4px; line-height: 1.5; }
+.record-field strong { color: #666; }
+.no-records { text-align: center; color: #999; padding: 20px; font-size: 0.9rem; }
+
+/* 비활성 오버레이 */
+.locked {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.lock-notice {
+  background: #fff3cd;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  color: #856404;
+  text-align: center;
+  margin-bottom: 10px;
+  display: none;
+}
+.lock-notice.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="app-header">토론 기록 앱</div>
+
+<div class="container">
+
+  <!-- 이름 -->
+  <div class="name-section" id="name-section">
+    <label>이름</label>
+    <input type="text" id="name-input" placeholder="이름을 입력하세요" maxlength="20">
+    <button class="name-ok-btn" onclick="confirmName()">확인</button>
+  </div>
+  <div class="name-badge" id="name-badge">
+    <span id="name-display"></span> 님
+    <button class="change-btn" onclick="changeName()">변경</button>
+  </div>
+
+  <!-- 탭 -->
+  <div class="tabs" id="tabs">
+    <button class="tab-btn on" data-tab="0" onclick="switchTab(0)">개요서<br>작성</button>
+    <button class="tab-btn"   data-tab="1" onclick="switchTab(1)">질의응답<br>준비</button>
+    <button class="tab-btn"   data-tab="2" onclick="switchTab(2)">주장<br>다지기</button>
+  </div>
+
+  <!-- 잠금 안내 -->
+  <div class="lock-notice" id="lock-notice">이름을 먼저 입력하세요.</div>
+
+  <!-- ── 탭 0: 개요서 작성 ── -->
+  <div id="tab-0">
+    <div class="form-card">
+      <h3>개요서 작성 <span class="badge">1단계</span></h3>
+
+      <div style="margin-bottom:12px;">
+        <div style="font-size:0.85rem;color:#666;margin-bottom:6px;font-weight:bold;">입장</div>
+        <div class="stance-toggle">
+          <button class="stance-btn pro" id="stance-pro" onclick="setStance('pro')">찬성</button>
+          <button class="stance-btn con" id="stance-con" onclick="setStance('con')">반대</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>주장</label>
+        <textarea id="f0-claim" placeholder="나의 주장을 입력하세요" rows="3"></textarea>
+      </div>
+      <div class="field-group">
+        <label>근거 1</label>
+        <textarea id="f0-reason1" placeholder="첫 번째 근거" rows="3"></textarea>
+      </div>
+      <div class="field-group">
+        <label>근거 2</label>
+        <textarea id="f0-reason2" placeholder="두 번째 근거" rows="3"></textarea>
+      </div>
+      <div class="field-group">
+        <label>예상 반론</label>
+        <textarea id="f0-counter" placeholder="상대방이 할 것 같은 반론" rows="3"></textarea>
+      </div>
+
+      <button class="submit-btn" onclick="submitTab(0)">제출하기</button>
+      <div class="status-msg" id="status-0"></div>
+    </div>
+  </div>
+
+  <!-- ── 탭 1: 질의응답 준비 ── -->
+  <div id="tab-1" style="display:none">
+    <div class="form-card">
+      <h3>질의응답 준비 <span class="badge">5단계</span></h3>
+
+      <div class="field-group">
+        <label>상대방에게 할 질문</label>
+        <textarea id="f1-question" placeholder="상대방에게 물어볼 질문을 적어보세요" rows="3"></textarea>
+      </div>
+      <div class="field-group">
+        <label>예상 질문 & 내 답변</label>
+        <textarea id="f1-answer" placeholder="상대방이 나에게 할 것 같은 질문과 내 답변을 미리 적어보세요" rows="4"></textarea>
+      </div>
+
+      <button class="submit-btn" onclick="submitTab(1)">제출하기</button>
+      <div class="status-msg" id="status-1"></div>
+    </div>
+  </div>
+
+  <!-- ── 탭 2: 주장다지기 ── -->
+  <div id="tab-2" style="display:none">
+    <div class="form-card">
+      <h3>주장다지기 <span class="badge">7단계</span></h3>
+
+      <div class="field-group">
+        <label>최종 주장</label>
+        <textarea id="f2-final" placeholder="토론을 마무리하는 최종 주장을 적어보세요" rows="4"></textarea>
+      </div>
+      <div class="field-group">
+        <label>소감</label>
+        <textarea id="f2-feeling" placeholder="오늘 토론에 대한 소감을 자유롭게 적어보세요" rows="3"></textarea>
+      </div>
+
+      <button class="submit-btn" onclick="submitTab(2)">제출하기</button>
+      <div class="status-msg" id="status-2"></div>
+    </div>
+  </div>
+
+  <!-- ── 내 기록 보기 ── -->
+  <div class="records-section" id="records-section">
+    <button class="records-toggle" onclick="toggleRecords()">내 기록 보기 ▾</button>
+    <div class="records-list" id="records-list"></div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+'use strict';
+
+var currentName  = '';
+var currentTab   = 0;
+var currentStance= '';
+var recordsOpen  = false;
+
+/* ── 이름 ──────────────────────────────────────────────── */
+(function initName() {
+  var saved = localStorage.getItem('debate_student_name');
+  if (saved) {
+    currentName = saved;
+    document.getElementById('name-input').value = saved;
+    applyName(saved);
+  }
+})();
+
+function confirmName() {
+  var val = document.getElementById('name-input').value.trim();
+  if (!val) { alert('이름을 입력하세요.'); return; }
+  currentName = val;
+  localStorage.setItem('debate_student_name', val);
+  applyName(val);
+}
+
+function applyName(name) {
+  document.getElementById('name-section').style.display = 'none';
+  var badge = document.getElementById('name-badge');
+  badge.classList.add('show');
+  document.getElementById('name-display').textContent = name;
+  document.getElementById('lock-notice').classList.remove('show');
+  unlockAll();
+}
+
+function changeName() {
+  document.getElementById('name-section').style.display = 'flex';
+  document.getElementById('name-badge').classList.remove('show');
+  document.getElementById('name-input').value = currentName;
+}
+
+function unlockAll() {
+  ['tab-0','tab-1','tab-2','records-section'].forEach(function(id) {
+    document.getElementById(id).classList.remove('locked');
+  });
+}
+
+/* ── 탭 전환 ────────────────────────────────────────────── */
+function switchTab(idx) {
+  currentTab = idx;
+  [0,1,2].forEach(function(i) {
+    document.getElementById('tab-' + i).style.display = i === idx ? '' : 'none';
+    document.querySelector('[data-tab="' + i + '"]').classList.toggle('on', i === idx);
+  });
+}
+
+/* ── 입장 ───────────────────────────────────────────────── */
+function setStance(s) {
+  currentStance = s;
+  document.getElementById('stance-pro').classList.toggle('on', s === 'pro');
+  document.getElementById('stance-con').classList.toggle('on', s === 'con');
+}
+
+/* ── 제출 ───────────────────────────────────────────────── */
+var STAGE_NAMES = ['개요서 작성', '질의응답 준비', '주장다지기'];
+
+function getFields(tabIdx) {
+  if (tabIdx === 0) {
+    return [
+      currentStance === 'pro' ? '찬성' : currentStance === 'con' ? '반대' : '',
+      document.getElementById('f0-claim').value.trim(),
+      document.getElementById('f0-reason1').value.trim(),
+      document.getElementById('f0-reason2').value.trim(),
+      document.getElementById('f0-counter').value.trim()
+    ];
+  }
+  if (tabIdx === 1) {
+    return [
+      document.getElementById('f1-question').value.trim(),
+      document.getElementById('f1-answer').value.trim(),
+      '', '', ''
+    ];
+  }
+  if (tabIdx === 2) {
+    return [
+      document.getElementById('f2-final').value.trim(),
+      document.getElementById('f2-feeling').value.trim(),
+      '', '', ''
+    ];
+  }
+  return ['','','','',''];
+}
+
+function setStatus(tabIdx, type, msg) {
+  var el = document.getElementById('status-' + tabIdx);
+  el.className = 'status-msg ' + type;
+  el.textContent = msg;
+}
+
+function submitTab(tabIdx) {
+  if (!currentName) {
+    document.getElementById('lock-notice').classList.add('show');
+    return;
+  }
+  var fields = getFields(tabIdx);
+
+  // 기본 유효성
+  if (!fields[0] && tabIdx !== 0) { alert('내용을 입력하세요.'); return; }
+  if (tabIdx === 0 && !fields[1]) { alert('주장을 입력하세요.'); return; }
+
+  var stageName = STAGE_NAMES[tabIdx];
+  setStatus(tabIdx, 'wait', '제출 중...');
+
+  var btn = document.querySelector('#tab-' + tabIdx + ' .submit-btn');
+  btn.disabled = true;
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      btn.disabled = false;
+      if (res && res.ok) {
+        setStatus(tabIdx, 'ok', '제출 완료! ✓ 내 기록에서 확인할 수 있습니다.');
+        if (recordsOpen) loadRecords();
+      } else {
+        setStatus(tabIdx, 'err', '오류: ' + (res && res.msg ? res.msg : '다시 시도해주세요.'));
+      }
+    })
+    .withFailureHandler(function(err) {
+      btn.disabled = false;
+      setStatus(tabIdx, 'err', '오류: ' + err.message);
+    })
+    .saveRecord(currentName, stageName, fields);
+}
+
+/* ── 내 기록 ────────────────────────────────────────────── */
+function toggleRecords() {
+  recordsOpen = !recordsOpen;
+  var list = document.getElementById('records-list');
+  var btn  = document.querySelector('.records-toggle');
+  if (recordsOpen) {
+    list.classList.add('show');
+    btn.textContent = '내 기록 닫기 ▴';
+    loadRecords();
+  } else {
+    list.classList.remove('show');
+    btn.textContent = '내 기록 보기 ▾';
+  }
+}
+
+function loadRecords() {
+  if (!currentName) return;
+  var list = document.getElementById('records-list');
+  list.innerHTML = '<div class="no-records">불러오는 중...</div>';
+
+  google.script.run
+    .withSuccessHandler(function(rows) {
+      if (!rows || rows.length === 0) {
+        list.innerHTML = '<div class="no-records">아직 제출한 기록이 없습니다.</div>';
+        return;
+      }
+      var html = rows.map(function(r) {
+        var labels = r.labels || [];
+        var fieldsHtml = r.fields.map(function(v, i) {
+          if (!v || !labels[i]) return '';
+          return '<div class="record-field"><strong>' + escHtml(labels[i]) + ':</strong> ' + escHtml(v) + '</div>';
+        }).join('');
+
+        return '<div class="record-item">'
+          + '<div class="record-meta">'
+          + '<span class="record-stage">' + escHtml(r.stage) + '</span>'
+          + '<span>' + escHtml(r.time) + '</span>'
+          + '</div>'
+          + fieldsHtml
+          + '</div>';
+      }).join('');
+      list.innerHTML = html;
+    })
+    .withFailureHandler(function(err) {
+      list.innerHTML = '<div class="no-records" style="color:#c62828;">불러오기 실패: ' + err.message + '</div>';
+    })
+    .getMyRecords(currentName);
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+    .replace(/\n/g,'<br>');
+}
+
+/* ── 초기 잠금 ──────────────────────────────────────────── */
+if (!currentName) {
+  ['tab-0','tab-1','tab-2','records-section'].forEach(function(id) {
+    document.getElementById(id).classList.add('locked');
+  });
+  document.getElementById('lock-notice').classList.add('show');
+}
+</script>
+</body>
+</html>
