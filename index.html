@@ -100,7 +100,8 @@ input:focus { outline: none; border-color: #e94560; }
   display: flex; align-items: center;
   gap: 10px; margin-bottom: 10px; flex-wrap: wrap;
 }
-.st-label { width: 148px; font-size: 0.9rem; color: #c0c0e0; flex-shrink: 0; }
+.st-label { width: 160px; font-size: 0.9rem; color: #c0c0e0; flex-shrink: 0; display: flex; align-items: center; gap: 4px; }
+.st-name-input { flex: 1; font-size: 0.85rem; padding: 4px 7px; min-width: 0; }
 .st-badge {
   font-size: 0.75rem; padding: 2px 8px;
   border-radius: 10px; background: #2a2a5a; color: #7070aa; white-space: nowrap;
@@ -287,6 +288,43 @@ input:focus { outline: none; border-color: #e94560; }
 .modal-box p  { color: #9090cc; font-size: 0.95rem; margin-bottom: 24px; line-height: 1.5; }
 .modal-btns   { display: flex; gap: 10px; justify-content: center; }
 
+/* Secret ballot */
+.voted-hidden {
+  color: #7070aa; padding: 8px 18px;
+  background: #0e0e2e; border-radius: 8px;
+  border: 1px dashed #3a3a6a; font-size: 0.95rem; letter-spacing: 0.5px;
+}
+.reveal-btns { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+.reveal-btn {
+  padding: 13px 32px; border-radius: 12px;
+  background: linear-gradient(135deg, #e94560, #c0392b);
+  color: #fff; font-size: 1.05rem; font-weight: bold;
+  border: none; cursor: pointer; font-family: inherit;
+  animation: revealPulse 1.4s ease-in-out infinite;
+}
+.reveal-btn.anon {
+  background: linear-gradient(135deg, #7d3c98, #5b2c6f);
+  animation: revealPulseAnon 1.4s ease-in-out infinite;
+}
+.reveal-btn:hover { filter: brightness(1.15); }
+@keyframes revealPulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(233,69,96,0.5); }
+  50%      { box-shadow: 0 0 0 12px rgba(233,69,96,0); }
+}
+@keyframes revealPulseAnon {
+  0%,100% { box-shadow: 0 0 0 0 rgba(125,60,152,0.5); }
+  50%      { box-shadow: 0 0 0 12px rgba(125,60,152,0); }
+}
+.reveal-choice {
+  font-size: 1.35rem; font-weight: bold; padding: 8px 24px;
+  border-radius: 8px; animation: popIn 0.35s ease; display: inline-block;
+}
+.reveal-choice.pro { color: #5dade2; background: #1a5276; border: 1px solid #5dade2; }
+.reveal-choice.con { color: #f1948a; background: #641e16; border: 1px solid #f1948a; }
+.reveal-choice.ind { color: #2ecc71; background: #1e4d1e; border: 1px solid #27ae60; }
+.all-voted-msg { text-align:center; color:#9090cc; font-size:0.9rem; margin-bottom:8px; }
+.reveal-btn-label { font-size:0.75rem; opacity:0.8; display:block; margin-top:3px; }
+
 /* Done */
 #done-screen {
   min-height: 100vh; align-items: center;
@@ -458,8 +496,22 @@ let debateType   = 'team';
 let participants = [];
 let judgeInputs  = [];
 let stageTimes   = BASE_STAGES.map(s=>s.def);
+let stageNames   = BASE_STAGES.map(s=>s.name);
 let topicVal     = '';
 let outlineUrl   = '';
+
+/* ── PLAYER COLOR PALETTE ─────────────────────────────── */
+const PLAYER_COLORS = [
+  {c:'#5dade2', bg:'#1a3a5c', bd:'#2e86c1'},  // 파랑
+  {c:'#f1948a', bg:'#641e16', bd:'#c0392b'},  // 빨강
+  {c:'#f7dc6f', bg:'#7d6608', bd:'#d4ac0d'},  // 노랑
+  {c:'#bb8fce', bg:'#4a235a', bd:'#8e44ad'},  // 보라
+  {c:'#f0b27a', bg:'#6e2f0a', bd:'#ca6f1e'},  // 주황
+  {c:'#76d7c4', bg:'#0e6655', bd:'#17a589'},  // 청록
+  {c:'#f48fb1', bg:'#5c1832', bd:'#c2185b'},  // 분홍
+  {c:'#aed6f1', bg:'#1a4a6e', bd:'#2980b9'},  // 하늘
+];
+function playerCol(num) { return PLAYER_COLORS[(num-1)%PLAYER_COLORS.length]; }
 
 /* ── DEBATE STATE ─────────────────────────────────────── */
 let players      = [];
@@ -474,7 +526,11 @@ let answererIdx  = 0;
 let questionerIdx= 0;
 let questioners  = [];
 let subDone      = false;
+let stageStarted = false;
 let votes        = [];   // judgment votes: null | 'pro'|'con' | playerNumber
+let revealResult  = false;
+let revealCount   = 0;    // how many judges' votes have been revealed
+let anonymousReveal = false; // true = hide individual votes, show result only
 
 /* ── AUDIO ────────────────────────────────────────────── */
 let actx = null;
@@ -545,7 +601,7 @@ function renderPList() {
   }).join('');
 }
 function addP(team) {
-  if (participants.length>=8){alert('최대 8명까지 입력 가능합니다.');return;}
+  if (participants.length>=8){alert('최대 8명까지 입력 가능합니다.');return;} // 2~8명
   participants.push({name:'',team}); renderPList();
 }
 function delP(i)        { participants.splice(i,1); renderPList(); }
@@ -570,7 +626,11 @@ function renderStageTimes() {
     const m=Math.floor(stageTimes[i]/60), sec=stageTimes[i]%60;
     const lbl=s.type==='single'?'전체':'1인당';
     return `<div class="st-row">
-      <span class="st-label">${i+1}. ${s.name}</span>
+      <span class="st-label">
+        <span style="color:#7070aa;white-space:nowrap;flex-shrink:0">${i+1}.</span>
+        <input type="text" class="st-name-input" value="${esc(stageNames[i])}" maxlength="12"
+          oninput="stageNames[${i}]=this.value">
+      </span>
       <span class="st-badge">${lbl}</span>
       <div class="st-inputs">
         <input type="number" min="0" max="99" value="${m}" onchange="setMin(${i},this.value)">
@@ -588,7 +648,7 @@ function setSec(i,v){ stageTimes[i]=Math.floor(stageTimes[i]/60)*60+Math.min(59,
 function doSave() {
   topicVal   = document.getElementById('topic-input').value.trim();
   outlineUrl = document.getElementById('outline-url-input').value.trim();
-  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,debateType,judgeInputs,outlineUrl}));
+  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,stageNames,debateType,judgeInputs,outlineUrl}));
   alert('저장되었습니다.');
 }
 function doLoad() {
@@ -599,6 +659,7 @@ function doLoad() {
   document.getElementById('outline-url-input').value=d.outlineUrl||'';
   participants=d.participants||[];
   stageTimes  =d.stageTimes  ||BASE_STAGES.map(s=>s.def);
+  stageNames  =d.stageNames  ||BASE_STAGES.map(s=>s.name);
   judgeInputs =d.judgeInputs ||[];
   outlineUrl  =d.outlineUrl  ||'';
   setType(d.debateType||'team');
@@ -609,6 +670,7 @@ function doReset() {
   document.getElementById('topic-input').value='';
   document.getElementById('outline-url-input').value='';
   participants=[]; stageTimes=BASE_STAGES.map(s=>s.def);
+  stageNames=BASE_STAGES.map(s=>s.name);
   judgeInputs=[]; outlineUrl='';
   setType('team'); renderStageTimes(); renderJudges();
 }
@@ -617,7 +679,7 @@ function doReset() {
 function doStart() {
   topicVal=document.getElementById('topic-input').value.trim();
   if (!topicVal)                            {alert('토론 주제를 입력하세요.');          return;}
-  if (participants.length<4)                {alert('토론자를 4명 이상 입력하세요.');     return;}
+  if (participants.length<2)                {alert('토론자를 2명 이상 입력하세요.');     return;}
   if (participants.some(p=>!p.name.trim())) {alert('모든 토론자의 이름을 입력하세요.'); return;}
   if (judgeInputs.some(j=>!j.name.trim()))  {alert('판정단 이름을 모두 입력하세요.');   return;}
 
@@ -629,11 +691,15 @@ function doStart() {
     players=participants.map((p,i)=>({...p,number:i+1,team:'none'}));
   }
   judgesData=judgeInputs.map((j,i)=>({name:j.name,number:i+1}));
-  activeStages=[...BASE_STAGES];
+  activeStages=BASE_STAGES.map((s,i)=>{
+    const n=stageNames[i]||s.name;
+    const sh=n.length>5?n.slice(0,4)+'…':n;
+    return {...s, name:n, short:sh};
+  });
   if (judgesData.length>0) activeStages.push(JUDGE_STAGE);
 
   outlineUrl=document.getElementById('outline-url-input').value.trim();
-  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,debateType,judgeInputs,outlineUrl}));
+  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,stageNames,debateType,judgeInputs,outlineUrl}));
   actx=new (window.AudioContext||window.webkitAudioContext)();
   curStage=0;
   showScreen('progress-screen');
@@ -643,13 +709,14 @@ function doStart() {
 /* ── PROGRESS: INIT ───────────────────────────────────── */
 function initStage() {
   clearInterval(timerId);
-  paused=false; subDone=false;
+  paused=false; subDone=false; stageStarted=false;
   speakerIdx=0; answererIdx=0;
 
   const s=activeStages[curStage];
 
   if (s.type==='judgment') {
     votes=new Array(judgesData.length).fill(null);
+    revealResult=false; revealCount=0; anonymousReveal=false;
     timerSec=0;
     renderAll();
     return; // 타이머 없음
@@ -658,7 +725,6 @@ function initStage() {
   buildQ();
   timerSec=getStageTime(curStage);
   renderAll();
-  startTimer();
 }
 
 function buildQ() {
@@ -686,19 +752,19 @@ function renderBody() {
   document.getElementById('qa-panel').style.display='none';
   document.getElementById('judgment-panel').style.display='none';
 
-  // QR 코드: 개요서 작성 / 질의응답 준비 / 주장다지기 준비 단계에 표시
-  const QR_STAGES = {
-    '개요서 작성':    '태블릿으로 QR 코드를 스캔하여\n개요서를 작성·제출하세요',
-    '질의응답 준비':  '태블릿으로 QR 코드를 스캔하여\n질의응답 준비 내용을 기록하세요',
-    '주장다지기 준비':'태블릿으로 QR 코드를 스캔하여\n최종 주장을 기록·제출하세요',
+  // QR 코드: 2번(개요서 작성) / 5번(질의응답 준비) / 7번(주장다지기 준비) 단계에 표시
+  const QR_STAGE_LABELS = {
+    1: '태블릿으로 QR 코드를 스캔하여<br>개요서를 작성·제출하세요',
+    4: '태블릿으로 QR 코드를 스캔하여<br>질의응답 준비 내용을 기록하세요',
+    6: '태블릿으로 QR 코드를 스캔하여<br>최종 주장을 기록·제출하세요',
   };
   const qrPanel=document.getElementById('qr-panel');
-  if (QR_STAGES[s.name] && outlineUrl) {
+  if (QR_STAGE_LABELS[curStage] !== undefined && outlineUrl) {
     const enc=encodeURIComponent(outlineUrl);
     document.getElementById('qr-img').src=
       `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${enc}&format=svg`;
     document.getElementById('qr-url-text').textContent=outlineUrl;
-    document.getElementById('qr-label-text').innerHTML=QR_STAGES[s.name].replace('\n','<br>');
+    document.getElementById('qr-label-text').innerHTML=QR_STAGE_LABELS[curStage];
     qrPanel.style.display='flex';
   } else {
     qrPanel.style.display='none';
@@ -773,73 +839,148 @@ function renderJudgment() {
 
   const rows=judgesData.map((j,i)=>{
     const v=votes[i];
-    let choices;
-    if (debateType==='team') {
-      choices=`
-        <button class="vote-btn pro ${v==='pro'?'voted':''}" onclick="castVote(${i},'pro')">
-          ${v==='pro'?'✓ ':''}찬성
-        </button>
-        <button class="vote-btn con ${v==='con'?'voted':''}" onclick="castVote(${i},'con')">
-          ${v==='con'?'✓ ':''}반대
-        </button>`;
+    const isRevealed=revealResult && !anonymousReveal && i<revealCount;
+    let inner;
+    if (isRevealed) {
+      if (debateType==='team') {
+        inner=v==='pro'
+          ?`<span class="reveal-choice pro">찬성</span>`
+          :`<span class="reveal-choice con">반대</span>`;
+      } else {
+        const p=players.find(pl=>pl.number===v);
+        if (p) {
+          const col=playerCol(p.number);
+          inner=`<span class="reveal-choice" style="color:${col.c};background:${col.bg};border:1px solid ${col.bd}">${p.number}번 ${esc(p.name)}</span>`;
+        } else {
+          inner=`<span class="reveal-choice ind">?</span>`;
+        }
+      }
+    } else if (v!==null) {
+      inner=`<span class="voted-hidden">🔒 투표 완료</span>`;
     } else {
-      choices=players.map(p=>`
-        <button class="vote-btn ind ${v===p.number?'voted':''}" onclick="castVote(${i},${p.number})">
-          ${v===p.number?'✓ ':''}${p.number}번 ${esc(p.name)}
-        </button>`).join('');
+      let choices;
+      if (debateType==='team') {
+        choices=`
+          <button class="vote-btn pro" onclick="castVote(${i},'pro')">찬성</button>
+          <button class="vote-btn con" onclick="castVote(${i},'con')">반대</button>`;
+      } else {
+        choices=players.map(p=>`
+          <button class="vote-btn ind" onclick="castVote(${i},${p.number})">
+            ${p.number}번 ${esc(p.name)}
+          </button>`).join('');
+      }
+      inner=`<div class="vote-choices">${choices}</div>`;
     }
     return `<div class="judge-row">
       <span class="judge-name">${j.number}번 · ${esc(j.name)}</span>
-      <div class="vote-choices">${choices}</div>
+      ${inner}
     </div>`;
   }).join('');
 
-  let resultHtml='';
-  if (allVoted) {
-    if (debateType==='team') {
-      const proCnt=votes.filter(v=>v==='pro').length;
-      const conCnt=votes.filter(v=>v==='con').length;
-      let wtxt,wcol;
-      if      (proCnt>conCnt){wtxt='찬성 승리!';wcol='#5dade2';}
-      else if (conCnt>proCnt){wtxt='반대 승리!';wcol='#f1948a';}
-      else                   {wtxt='무승부!';    wcol='#f39c12';}
-      resultHtml=`<div class="result-box">
-        <div class="result-title">판정 결과</div>
-        <div class="vote-counts">
-          <span class="vc-pro">찬성 ${proCnt}표</span>
-          <span class="vc-sep"> · </span>
-          <span class="vc-con">반대 ${conCnt}표</span>
-        </div>
-        <div class="winner-txt" style="color:${wcol}">${wtxt}</div>
+  let bottomHtml='';
+  if (allVoted && !revealResult) {
+    bottomHtml=`
+      <div class="all-voted-msg">모든 판정단이 투표를 완료했습니다. 공개 방식을 선택하세요.</div>
+      <div class="reveal-btns">
+        <button class="reveal-btn" onclick="startReveal()">
+          📢 판정자별 공개
+          <span class="reveal-btn-label">누가 어디 투표했는지 순서대로 공개</span>
+        </button>
+        <button class="reveal-btn anon" onclick="startAnonymousReveal()">
+          🎯 결과만 공개
+          <span class="reveal-btn-label">개인 투표 숨기고 최종 결과만 공개</span>
+        </button>
       </div>`;
-    } else {
-      const tally={};
-      players.forEach(p=>{tally[p.number]=0;});
-      votes.forEach(v=>{if(v!=null)tally[v]=(tally[v]||0)+1;});
-      const maxV=Math.max(...Object.values(tally));
-      const winners=players.filter(p=>tally[p.number]===maxV);
-      const countHtml=players.map(p=>
-        `<span class="vc-item ${tally[p.number]===maxV?'top':''}">
-          ${p.number}번 ${esc(p.name)} <strong>${tally[p.number]}표</strong>${tally[p.number]===maxV?' ★':''}
-        </span>`).join('');
-      resultHtml=`<div class="result-box">
-        <div class="result-title">판정 결과</div>
-        <div class="vote-counts" style="font-size:1.1rem;flex-wrap:wrap;gap:16px;">${countHtml}</div>
-        <div class="winner-txt" style="color:#2ecc71;margin-top:10px;">
-          ${winners.length>1?'공동 ':''}우승: ${winners.map(p=>esc(p.name)).join(', ')}
-        </div>
-      </div>`;
-    }
+  } else if (revealResult && revealCount>judgesData.length) {
+    bottomHtml=buildResultHtml();
   }
 
-  panel.innerHTML=rows+resultHtml;
+  panel.innerHTML=rows+bottomHtml;
+}
+
+function buildResultHtml() {
+  if (debateType==='team') {
+    const proCnt=votes.filter(v=>v==='pro').length;
+    const conCnt=votes.filter(v=>v==='con').length;
+    let wtxt,wcol;
+    if      (proCnt>conCnt){wtxt='찬성 승리!';wcol='#5dade2';}
+    else if (conCnt>proCnt){wtxt='반대 승리!';wcol='#f1948a';}
+    else                   {wtxt='무승부!';    wcol='#f39c12';}
+    return `<div class="result-box">
+      <div class="result-title">판정 결과</div>
+      <div class="vote-counts">
+        <span class="vc-pro">찬성 ${proCnt}표</span>
+        <span class="vc-sep"> · </span>
+        <span class="vc-con">반대 ${conCnt}표</span>
+      </div>
+      <div class="winner-txt" style="color:${wcol}">${wtxt}</div>
+    </div>`;
+  } else {
+    const tally={};
+    players.forEach(p=>{tally[p.number]=0;});
+    votes.forEach(v=>{if(v!=null)tally[v]=(tally[v]||0)+1;});
+    const maxV=Math.max(...Object.values(tally));
+    const winners=players.filter(p=>tally[p.number]===maxV);
+    const countHtml=players.map(p=>{
+      const col=playerCol(p.number);
+      const isTop=tally[p.number]===maxV;
+      return `<span class="vc-item ${isTop?'top':''}" style="color:${col.c}">
+        ${p.number}번 ${esc(p.name)} <strong>${tally[p.number]}표</strong>${isTop?' ★':''}
+      </span>`;
+    }).join('');
+    return `<div class="result-box">
+      <div class="result-title">판정 결과</div>
+      <div class="vote-counts" style="font-size:1.1rem;flex-wrap:wrap;gap:16px;">${countHtml}</div>
+      <div class="winner-txt" style="color:#2ecc71;margin-top:10px;">
+        ${winners.length>1?'공동 ':''}우승: ${winners.map(p=>esc(p.name)).join(', ')}
+      </div>
+    </div>`;
+  }
+}
+
+function startReveal() {
+  revealResult=true;
+  revealCount=1;
+  beep(880,0.3);
+  renderJudgment();
+  scheduleReveal(2);
+}
+
+function scheduleReveal(next) {
+  setTimeout(()=>{
+    revealCount=next;
+    renderJudgment();
+    if (next<=judgesData.length) {
+      beep(660,0.2);
+      scheduleReveal(next+1);
+    } else {
+      setTimeout(()=>alarm(),300);
+    }
+  },900);
+}
+
+function startAnonymousReveal() {
+  anonymousReveal=true;
+  revealResult=true;
+  revealCount=0; // 아직 결과 미표시
+  renderJudgment(); // 모든 행 🔒 상태로 표시
+  // 긴장감 빌드업 비프음
+  beep(440,0.12);
+  setTimeout(()=>beep(550,0.12),350);
+  setTimeout(()=>beep(660,0.12),700);
+  setTimeout(()=>beep(770,0.12),1050);
+  setTimeout(()=>{
+    revealCount=judgesData.length+1; // 결과 표시 트리거
+    renderJudgment();
+    alarm();
+  },1600);
 }
 
 function castVote(judgeIdx,choice) {
-  const wasAllVoted=votes.every(v=>v!==null);
+  if (revealResult) return;
   votes[judgeIdx]=choice;
+  beep(440,0.1);
   renderJudgment();
-  if (!wasAllVoted && votes.every(v=>v!==null)) alarm();
 }
 
 /* ── TIMER ────────────────────────────────────────────── */
@@ -858,16 +999,24 @@ function renderCtrl() {
   const s=activeStages[curStage];
   if (s.type==='judgment') { document.getElementById('ctrl-bar').innerHTML=''; return; }
 
-  let html=`
-    <button class="ctrl-btn" onclick="addTime()">+30초</button>
-    <button class="ctrl-btn ${paused?'paused':''}" id="pbtn" onclick="togglePause()">
-      ${paused?'▶ 재시작':'⏸ 일시정지'}
+  let html;
+  if (!stageStarted) {
+    html=`<button class="ctrl-btn" onclick="startStage()"
+      style="background:#1e4620;border-color:#27ae60;color:#2ecc71;font-size:1.1rem;padding:12px 36px;">
+      ▶ 타이머 시작
     </button>`;
-  if (s.type==='speaker-turns')
-    html+=`<button class="ctrl-btn" onclick="skipSpeaker()">다음 발표자</button>`;
-  if (s.type==='qa-rotation') {
-    html+=`<button class="ctrl-btn" onclick="doNextQ()">질문자 넘기기</button>`;
-    html+=`<button class="ctrl-btn" onclick="skipAnswerer()">다음 답변자</button>`;
+  } else {
+    html=`
+      <button class="ctrl-btn" onclick="addTime()">+30초</button>
+      <button class="ctrl-btn ${paused?'paused':''}" id="pbtn" onclick="togglePause()">
+        ${paused?'▶ 재시작':'⏸ 일시정지'}
+      </button>`;
+    if (s.type==='speaker-turns')
+      html+=`<button class="ctrl-btn" onclick="skipSpeaker()">다음 발표자</button>`;
+    if (s.type==='qa-rotation') {
+      html+=`<button class="ctrl-btn" onclick="doNextQ()">질문자 넘기기</button>`;
+      html+=`<button class="ctrl-btn" onclick="skipAnswerer()">다음 답변자</button>`;
+    }
   }
   document.getElementById('ctrl-bar').innerHTML=html;
 }
@@ -881,6 +1030,12 @@ function renderNav() {
 }
 
 /* ── TIMER ENGINE ─────────────────────────────────────── */
+function startStage() {
+  stageStarted=true;
+  paused=false;
+  startTimer();
+  renderCtrl();
+}
 function startTimer() {
   clearInterval(timerId);
   if (timerSec<=0){renderTimer();return;}
@@ -899,10 +1054,10 @@ function onEnd() {
   if (s.type==='speaker-turns') {
     const spkrs=getSpeakers();
     if (speakerIdx+1>=spkrs.length) { subDone=true; renderBody(); }
-    else { speakerIdx++; timerSec=getStageTime(curStage); renderBody(); renderTimer(); startTimer(); }
+    else { speakerIdx++; timerSec=getStageTime(curStage); stageStarted=false; renderBody(); renderTimer(); renderCtrl(); }
   } else if (s.type==='qa-rotation') {
     if (answererIdx+1>=players.length) { subDone=true; renderQA(); }
-    else { answererIdx++; timerSec=getStageTime(curStage); buildQ(); renderBody(); renderTimer(); startTimer(); }
+    else { answererIdx++; timerSec=getStageTime(curStage); stageStarted=false; buildQ(); renderBody(); renderTimer(); renderCtrl(); }
   }
 }
 function togglePause() {
@@ -920,7 +1075,7 @@ function skipSpeaker() {
   clearInterval(timerId);
   const spkrs=getSpeakers();
   if (speakerIdx+1>=spkrs.length) { timerSec=0;subDone=true;renderBody();renderTimer();alarm(); }
-  else { speakerIdx++;timerSec=getStageTime(curStage);renderBody();renderTimer();startTimer(); }
+  else { speakerIdx++;timerSec=getStageTime(curStage);stageStarted=false;renderBody();renderTimer();renderCtrl(); }
 }
 function doNextQ() {
   if (subDone||questionerIdx+1>=questioners.length) return;
@@ -930,7 +1085,7 @@ function skipAnswerer() {
   if (subDone) return;
   clearInterval(timerId);
   if (answererIdx+1>=players.length) { timerSec=0;subDone=true;renderQA();renderTimer();alarm(); }
-  else { answererIdx++;timerSec=getStageTime(curStage);buildQ();renderBody();renderTimer();startTimer(); }
+  else { answererIdx++;timerSec=getStageTime(curStage);stageStarted=false;buildQ();renderBody();renderTimer();renderCtrl(); }
 }
 
 /* ── NAVIGATION ───────────────────────────────────────── */
