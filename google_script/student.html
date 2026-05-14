@@ -301,7 +301,7 @@ body {
   <!-- 탭 -->
   <div class="tabs" id="tabs">
     <button class="tab-btn on" data-tab="0" onclick="switchTab(0)">개요서<br>작성</button>
-    <button class="tab-btn"   data-tab="1" onclick="switchTab(1)">질의응답<br>준비</button>
+    <button class="tab-btn"   data-tab="1" onclick="switchTab(1)">반론 및<br>질의응답</button>
     <button class="tab-btn"   data-tab="2" onclick="switchTab(2)">주장<br>다지기</button>
   </div>
 
@@ -326,12 +326,8 @@ body {
         <textarea id="f0-claim" placeholder="나의 주장을 입력하세요" rows="3"></textarea>
       </div>
       <div class="field-group">
-        <label>근거 1</label>
-        <textarea id="f0-reason1" placeholder="첫 번째 근거" rows="3"></textarea>
-      </div>
-      <div class="field-group">
-        <label>근거 2</label>
-        <textarea id="f0-reason2" placeholder="두 번째 근거" rows="3"></textarea>
+        <label>근거</label>
+        <textarea id="f0-reason" placeholder="주장을 뒷받침하는 근거를 적어보세요" rows="4"></textarea>
       </div>
       <div class="field-group">
         <label>예상 반론</label>
@@ -343,18 +339,18 @@ body {
     </div>
   </div>
 
-  <!-- ── 탭 1: 질의응답 준비 ── -->
+  <!-- ── 탭 1: 반론 및 질의응답 ── -->
   <div id="tab-1" style="display:none">
     <div class="form-card">
-      <h3>질의응답 준비 <span class="badge">5단계</span></h3>
+      <h3>반론 및 질의응답 <span class="badge">5단계</span></h3>
 
       <div class="field-group">
         <label>상대방에게 할 질문</label>
         <textarea id="f1-question" placeholder="상대방에게 물어볼 질문을 적어보세요" rows="3"></textarea>
       </div>
       <div class="field-group">
-        <label>예상 질문 & 내 답변</label>
-        <textarea id="f1-answer" placeholder="상대방이 나에게 할 것 같은 질문과 내 답변을 미리 적어보세요" rows="4"></textarea>
+        <label>예상 반론 및 내 답변</label>
+        <textarea id="f1-answer" placeholder="상대방의 반론이나 질문을 예상하고 내 답변을 적어보세요" rows="4"></textarea>
       </div>
 
       <button class="submit-btn" onclick="submitTab(1)">제출하기</button>
@@ -370,10 +366,6 @@ body {
       <div class="field-group">
         <label>최종 주장</label>
         <textarea id="f2-final" placeholder="토론을 마무리하는 최종 주장을 적어보세요" rows="4"></textarea>
-      </div>
-      <div class="field-group">
-        <label>소감</label>
-        <textarea id="f2-feeling" placeholder="오늘 토론에 대한 소감을 자유롭게 적어보세요" rows="3"></textarea>
       </div>
 
       <button class="submit-btn" onclick="submitTab(2)">제출하기</button>
@@ -453,30 +445,26 @@ function setStance(s) {
 }
 
 /* ── 제출 ───────────────────────────────────────────────── */
-var STAGE_NAMES = ['개요서 작성', '질의응답 준비', '주장다지기'];
+var STAGE_NAMES = ['개요서 작성', '반론 및 질의응답', '주장다지기'];
 
 function getFields(tabIdx) {
   if (tabIdx === 0) {
     return [
       currentStance === 'pro' ? '찬성' : currentStance === 'con' ? '반대' : '',
       document.getElementById('f0-claim').value.trim(),
-      document.getElementById('f0-reason1').value.trim(),
-      document.getElementById('f0-reason2').value.trim(),
+      document.getElementById('f0-reason').value.trim(),
       document.getElementById('f0-counter').value.trim()
     ];
   }
   if (tabIdx === 1) {
     return [
       document.getElementById('f1-question').value.trim(),
-      document.getElementById('f1-answer').value.trim(),
-      '', '', ''
+      document.getElementById('f1-answer').value.trim()
     ];
   }
   if (tabIdx === 2) {
     return [
-      document.getElementById('f2-final').value.trim(),
-      document.getElementById('f2-feeling').value.trim(),
-      '', '', ''
+      document.getElementById('f2-final').value.trim()
     ];
   }
   return ['','','','',''];

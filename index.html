@@ -60,6 +60,10 @@ input:focus { outline: none; border-color: #e94560; }
   cursor: pointer; font-family: inherit; transition: all 0.15s;
 }
 .type-btn.on { background: #1a3a6e; color: #5dade2; }
+.mode-help {
+  color: #7070aa; font-size: 0.82rem;
+  margin: -6px 0 14px; line-height: 1.45;
+}
 
 /* Participant rows */
 .p-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -386,6 +390,13 @@ input:focus { outline: none; border-color: #e94560; }
       <button class="type-btn on" id="type-team"  onclick="setType('team')">팀 토론 (찬성·반대)</button>
       <button class="type-btn"    id="type-indiv" onclick="setType('individual')">개인 토론</button>
     </div>
+    <div id="team-turn-options">
+      <div class="type-toggle">
+        <button class="type-btn on" id="turn-individual" onclick="setTeamTurnMode('individual')">개인별 주장·질의응답</button>
+        <button class="type-btn"    id="turn-team"       onclick="setTeamTurnMode('team')">팀별 주장·질의응답</button>
+      </div>
+      <div class="mode-help">개인별 진행에서도 질의응답은 상대 팀에게만 연결됩니다.</div>
+    </div>
     <div id="p-list"></div>
     <div class="add-btns" id="add-btns"></div>
   </div>
@@ -395,7 +406,7 @@ input:focus { outline: none; border-color: #e94560; }
       학생 기록 앱 <span class="badge">선택사항</span>
     </div>
     <p style="color:#7070aa;font-size:0.85rem;margin-bottom:12px;">
-      구글 앱스크립트 웹앱 URL을 입력하면 <strong style="color:#9090cc">개요서 작성 · 질의응답 준비 · 주장다지기 준비</strong> 단계에서 QR 코드가 자동 표시됩니다.<br>
+      구글 앱스크립트 웹앱 URL을 입력하면 <strong style="color:#9090cc">개요서 작성 · 반론 및 질의응답 · 주장다지기 준비</strong> 단계에서 QR 코드가 자동 표시됩니다.<br>
       학생들이 태블릿으로 스캔해 각 단계별 내용을 기록·제출하고, 선생님은 구글 스프레드시트에서 실시간 확인할 수 있습니다.
     </p>
     <input type="text" id="outline-url-input" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%">
@@ -484,8 +495,8 @@ const BASE_STAGES = [
   { type:'single',        name:'개요서 작성',     short:'개요서',     def:600 },
   { type:'single',        name:'토론 준비',       short:'준비',       def:300 },
   { type:'speaker-turns', name:'주장 발표',       short:'주장',       def:120 },
-  { type:'single',        name:'질의응답 준비',   short:'QA준비',     def:180 },
-  { type:'qa-rotation',   name:'질의응답',        short:'QA',         def:180 },
+  { type:'single',        name:'반론 및 질의응답', short:'반론QA',     def:180 },
+  { type:'qa-rotation',   name:'반론 및 질의응답', short:'반론QA',     def:180 },
   { type:'single',        name:'주장다지기 준비', short:'다지기준비', def:180 },
   { type:'speaker-turns', name:'주장다지기',      short:'다지기',     def:60  },
 ];
@@ -493,6 +504,7 @@ const JUDGE_STAGE = { type:'judgment', name:'판정', short:'판정' };
 
 /* ── SETTINGS STATE ───────────────────────────────────── */
 let debateType   = 'team';
+let teamTurnMode = 'individual';
 let participants = [];
 let judgeInputs  = [];
 let stageTimes   = BASE_STAGES.map(s=>s.def);
@@ -524,6 +536,7 @@ let timerId      = null;
 let speakerIdx   = 0;
 let answererIdx  = 0;
 let questionerIdx= 0;
+let answerers    = [];
 let questioners  = [];
 let subDone      = false;
 let stageStarted = false;
@@ -560,22 +573,46 @@ function showScreen(id) {
   document.getElementById(id).classList.add('active');
 }
 function getStageTime(si) { return stageTimes[si]; }
-function getSpeakers()    { return players; }
+function getSpeakers()    { return turnUnits(); }
 function teamLabel(p) {
   if (!p.team||p.team==='none') return '';
   return p.team==='pro'?'찬성':'반대';
 }
 function metaOf(p) {
+  if (p.unitType==='team') {
+    const names=p.members.map(m=>`${m.number}번 ${m.name}`).join(', ');
+    return `${teamLabel(p)} 팀 · ${names}`;
+  }
   if (debateType==='team'&&p.team&&p.team!=='none') return `${p.number}번·${teamLabel(p)}`;
   return `${p.number}번`;
 }
+function teamUnits() {
+  const pros=players.filter(p=>p.team==='pro');
+  const cons=players.filter(p=>p.team==='con');
+  return [
+    {unitType:'team', team:'pro', number:1, name:'찬성 팀', members:pros},
+    {unitType:'team', team:'con', number:2, name:'반대 팀', members:cons},
+  ].filter(t=>t.members.length>0);
+}
+function turnUnits() {
+  if (debateType==='team'&&teamTurnMode==='team') return teamUnits();
+  return players;
+}
+function qaUnits() { return turnUnits(); }
 
 /* ── SETTINGS: TYPE ───────────────────────────────────── */
 function setType(t) {
   debateType=t;
   document.getElementById('type-team') .classList.toggle('on',t==='team');
   document.getElementById('type-indiv').classList.toggle('on',t==='individual');
-  renderPList(); renderAddBtns();
+  document.getElementById('team-turn-options').style.display=t==='team'?'':'none';
+  renderPList(); renderAddBtns(); renderStageTimes();
+}
+function setTeamTurnMode(m) {
+  teamTurnMode=m;
+  document.getElementById('turn-individual').classList.toggle('on',m==='individual');
+  document.getElementById('turn-team').classList.toggle('on',m==='team');
+  renderStageTimes();
 }
 function renderAddBtns() {
   document.getElementById('add-btns').innerHTML = debateType==='team'
@@ -624,7 +661,7 @@ function delJudge(i){ judgeInputs.splice(i,1); renderJudges(); }
 function renderStageTimes() {
   document.getElementById('stage-times').innerHTML=BASE_STAGES.map((s,i)=>{
     const m=Math.floor(stageTimes[i]/60), sec=stageTimes[i]%60;
-    const lbl=s.type==='single'?'전체':'1인당';
+    const lbl=s.type==='single'?'전체':(debateType==='team'&&teamTurnMode==='team'?'팀당':'1인당');
     return `<div class="st-row">
       <span class="st-label">
         <span style="color:#7070aa;white-space:nowrap;flex-shrink:0">${i+1}.</span>
@@ -643,12 +680,20 @@ function renderStageTimes() {
 }
 function setMin(i,v){ stageTimes[i]=(parseInt(v)||0)*60+(stageTimes[i]%60); }
 function setSec(i,v){ stageTimes[i]=Math.floor(stageTimes[i]/60)*60+Math.min(59,parseInt(v)||0); }
+function normalizeStageNames(names) {
+  const list=(names&&names.length===BASE_STAGES.length)?names:BASE_STAGES.map(s=>s.name);
+  return list.map((name,i)=>{
+    if (i===4&&(name==='질의응답 준비'||name==='QA준비')) return '반론 및 질의응답';
+    if (i===5&&name==='질의응답') return '반론 및 질의응답';
+    return name;
+  });
+}
 
 /* ── SETTINGS: SAVE / LOAD / RESET ───────────────────── */
 function doSave() {
   topicVal   = document.getElementById('topic-input').value.trim();
   outlineUrl = document.getElementById('outline-url-input').value.trim();
-  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,stageNames,debateType,judgeInputs,outlineUrl}));
+  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,stageNames,debateType,teamTurnMode,judgeInputs,outlineUrl}));
   alert('저장되었습니다.');
 }
 function doLoad() {
@@ -659,9 +704,10 @@ function doLoad() {
   document.getElementById('outline-url-input').value=d.outlineUrl||'';
   participants=d.participants||[];
   stageTimes  =d.stageTimes  ||BASE_STAGES.map(s=>s.def);
-  stageNames  =d.stageNames  ||BASE_STAGES.map(s=>s.name);
+  stageNames  =normalizeStageNames(d.stageNames);
   judgeInputs =d.judgeInputs ||[];
   outlineUrl  =d.outlineUrl  ||'';
+  setTeamTurnMode(d.teamTurnMode||'individual');
   setType(d.debateType||'team');
   renderStageTimes(); renderJudges();
 }
@@ -672,6 +718,7 @@ function doReset() {
   participants=[]; stageTimes=BASE_STAGES.map(s=>s.def);
   stageNames=BASE_STAGES.map(s=>s.name);
   judgeInputs=[]; outlineUrl='';
+  setTeamTurnMode('individual');
   setType('team'); renderStageTimes(); renderJudges();
 }
 
@@ -686,6 +733,7 @@ function doStart() {
   if (debateType==='team') {
     const pros=participants.filter(p=>p.team==='pro');
     const cons=participants.filter(p=>p.team==='con');
+    if (pros.length===0||cons.length===0) {alert('찬성과 반대 토론자를 모두 입력하세요.'); return;}
     players=[...pros,...cons].map((p,i)=>({...p,number:i+1}));
   } else {
     players=participants.map((p,i)=>({...p,number:i+1,team:'none'}));
@@ -699,7 +747,7 @@ function doStart() {
   if (judgesData.length>0) activeStages.push(JUDGE_STAGE);
 
   outlineUrl=document.getElementById('outline-url-input').value.trim();
-  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,stageNames,debateType,judgeInputs,outlineUrl}));
+  localStorage.setItem('debate',JSON.stringify({topic:topicVal,participants,stageTimes,stageNames,debateType,teamTurnMode,judgeInputs,outlineUrl}));
   actx=new (window.AudioContext||window.webkitAudioContext)();
   curStage=0;
   showScreen('progress-screen');
@@ -710,7 +758,7 @@ function doStart() {
 function initStage() {
   clearInterval(timerId);
   paused=false; subDone=false; stageStarted=false;
-  speakerIdx=0; answererIdx=0;
+  speakerIdx=0; answererIdx=0; answerers=[];
 
   const s=activeStages[curStage];
 
@@ -728,7 +776,12 @@ function initStage() {
 }
 
 function buildQ() {
-  questioners=players.map((_,i)=>i).filter(i=>i!==answererIdx);
+  answerers=qaUnits();
+  questioners=answerers.map((_,i)=>i).filter(i=>{
+    if (i===answererIdx) return false;
+    if (debateType==='team') return answerers[i].team!==answerers[answererIdx].team;
+    return true;
+  });
   questionerIdx=0;
 }
 
@@ -752,10 +805,10 @@ function renderBody() {
   document.getElementById('qa-panel').style.display='none';
   document.getElementById('judgment-panel').style.display='none';
 
-  // QR 코드: 2번(개요서 작성) / 5번(질의응답 준비) / 7번(주장다지기 준비) 단계에 표시
+  // QR 코드: 2번(개요서 작성) / 5번(반론 및 질의응답) / 7번(주장다지기 준비) 단계에 표시
   const QR_STAGE_LABELS = {
     1: '태블릿으로 QR 코드를 스캔하여<br>개요서를 작성·제출하세요',
-    4: '태블릿으로 QR 코드를 스캔하여<br>질의응답 준비 내용을 기록하세요',
+    4: '태블릿으로 QR 코드를 스캔하여<br>반론 및 질의응답 내용을 기록하세요',
     6: '태블릿으로 QR 코드를 스캔하여<br>최종 주장을 기록·제출하세요',
   };
   const qrPanel=document.getElementById('qr-panel');
@@ -801,33 +854,35 @@ function renderBody() {
 
 function renderQA() {
   const panel=document.getElementById('qa-panel');
-  if (subDone) {
+  if (subDone||answerers.length===0) {
     panel.innerHTML=`<div style="font-size:1.8rem;color:#9090cc;text-align:center;">질의응답 완료</div>`;
     return;
   }
-  const a=players[answererIdx];
-  const qp=players[questioners[questionerIdx]];
-  const teamOf=(p)=>debateType==='team'
-    ?`${p.number}번 · ${teamLabel(p)}`:`${p.number}번`;
+  const a=answerers[answererIdx];
+  const qp=answerers[questioners[questionerIdx]];
+  const isTeamUnit=a.unitType==='team';
+  const teamOf=(p)=>p.unitType==='team'
+    ?metaOf(p)
+    :(debateType==='team'?`${p.number}번 · ${teamLabel(p)}`:`${p.number}번`);
 
   panel.innerHTML=`
     <div class="qa-cards">
       <div class="qa-card answerer">
-        <div class="qa-role">답변자 (${answererIdx+1}/${players.length})</div>
+        <div class="qa-role">${isTeamUnit?'답변팀':'답변자'} (${answererIdx+1}/${answerers.length})</div>
         <div class="qa-name">${esc(a.name)}</div>
         <div class="qa-team">${teamOf(a)}</div>
       </div>
       <div class="qa-card questioner">
-        <div class="qa-role">현재 질문자</div>
+        <div class="qa-role">현재 ${isTeamUnit?'질문팀':'질문자'}</div>
         <div class="qa-name">${qp?esc(qp.name):'—'}</div>
         <div class="qa-team">${qp?teamOf(qp):''}</div>
       </div>
     </div>
     <div class="q-queue">
       ${questioners.map((qi,idx)=>{
-        const p=players[qi];
+        const p=answerers[qi];
         const cls=idx<questionerIdx?'done':idx===questionerIdx?'cur':'';
-        return `<span class="q-chip ${cls}">${p.number}번 ${esc(p.name)}</span>`;
+        return `<span class="q-chip ${cls}">${p.unitType==='team'?esc(p.name):`${p.number}번 ${esc(p.name)}`}</span>`;
       }).join('')}
     </div>`;
 }
@@ -1056,7 +1111,7 @@ function onEnd() {
     if (speakerIdx+1>=spkrs.length) { subDone=true; renderBody(); }
     else { speakerIdx++; timerSec=getStageTime(curStage); stageStarted=false; renderBody(); renderTimer(); renderCtrl(); }
   } else if (s.type==='qa-rotation') {
-    if (answererIdx+1>=players.length) { subDone=true; renderQA(); }
+    if (answererIdx+1>=answerers.length) { subDone=true; renderQA(); }
     else { answererIdx++; timerSec=getStageTime(curStage); stageStarted=false; buildQ(); renderBody(); renderTimer(); renderCtrl(); }
   }
 }
@@ -1084,7 +1139,7 @@ function doNextQ() {
 function skipAnswerer() {
   if (subDone) return;
   clearInterval(timerId);
-  if (answererIdx+1>=players.length) { timerSec=0;subDone=true;renderQA();renderTimer();alarm(); }
+  if (answererIdx+1>=answerers.length) { timerSec=0;subDone=true;renderQA();renderTimer();alarm(); }
   else { answererIdx++;timerSec=getStageTime(curStage);stageStarted=false;buildQ();renderBody();renderTimer();renderCtrl(); }
 }
 
