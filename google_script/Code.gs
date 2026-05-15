@@ -38,11 +38,108 @@ function getSheet(stageDef) {
       sheet.setColumnWidth(c + 1, stageDef.widths[c]);
     }
   }
-  // 항상 헤더 동기화
-  sheet.getRange(1, 1, 1, stageDef.headers.length).setValues([stageDef.headers]);
-  sheet.getRange(1, 1, 1, stageDef.headers.length)
-    .setBackground('#4a86e8').setFontColor('#ffffff').setFontWeight('bold');
+  syncSheetSchema(sheet, stageDef);
   return sheet;
+}
+
+/* ── 시트 구조 동기화/마이그레이션 ───────────────────────── */
+function syncSheetSchema(sheet, stageDef) {
+  var headers = stageDef.headers;
+  var maxCols = sheet.getMaxColumns();
+
+  if (maxCols < headers.length) {
+    sheet.insertColumnsAfter(maxCols, headers.length - maxCols);
+  }
+
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  sheet.getRange(1, 1, 1, headers.length)
+    .setBackground('#4a86e8').setFontColor('#ffffff').setFontWeight('bold');
+
+  for (var c = 0; c < stageDef.widths.length; c++) {
+    sheet.setColumnWidth(c + 1, stageDef.widths[c]);
+  }
+
+  var extra = sheet.getMaxColumns() - headers.length;
+  if (extra > 0) {
+    sheet.deleteColumns(headers.length + 1, extra);
+  }
+}
+
+function mergeTextParts(parts) {
+  var out = [];
+  for (var i = 0; i < parts.length; i++) {
+    var v = parts[i];
+    if (v !== null && v !== undefined && String(v).trim() !== '') out.push(String(v));
+  }
+  return out.join('\n');
+}
+
+function migrateOutlineSheet(ss) {
+  var sheet = ss.getSheetByName('개요서');
+  if (!sheet) return '개요서 시트 없음';
+
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  var data = lastRow > 0 ? sheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
+  var newRows = [STAGE_SHEETS['개요서 작성'].headers];
+
+  for (var r = 1; r < data.length; r++) {
+    var row = data[r];
+    newRows.push([
+      row[0] || '',
+      row[1] || '',
+      row[2] || '',
+      row[3] || '',
+      mergeTextParts([row[4], row[5]]),
+      row[6] || ''
+    ]);
+  }
+
+  sheet.clear();
+  if (newRows.length) sheet.getRange(1, 1, newRows.length, newRows[0].length).setValues(newRows);
+  syncSheetSchema(sheet, STAGE_SHEETS['개요서 작성']);
+  return '개요서 ' + Math.max(0, newRows.length - 1) + '행 마이그레이션';
+}
+
+function migrateQASheet(ss) {
+  var oldSheet = ss.getSheetByName('질의응답');
+  var newSheet = ss.getSheetByName('반론 및 질의응답');
+  if (oldSheet && !newSheet) {
+    oldSheet.setName('반론 및 질의응답');
+    newSheet = oldSheet;
+  }
+  if (!newSheet) newSheet = ss.insertSheet('반론 및 질의응답');
+  syncSheetSchema(newSheet, STAGE_SHEETS['반론 및 질의응답']);
+  return '반론 및 질의응답 시트 동기화';
+}
+
+function migrateFinalSheet(ss) {
+  var sheet = ss.getSheetByName('주장다지기');
+  if (!sheet) return '주장다지기 시트 없음';
+
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  var data = lastRow > 0 ? sheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
+  var newRows = [STAGE_SHEETS['주장다지기'].headers];
+
+  for (var r = 1; r < data.length; r++) {
+    var row = data[r];
+    newRows.push([row[0] || '', row[1] || '', row[2] || '']);
+  }
+
+  sheet.clear();
+  if (newRows.length) sheet.getRange(1, 1, newRows.length, newRows[0].length).setValues(newRows);
+  syncSheetSchema(sheet, STAGE_SHEETS['주장다지기']);
+  return '주장다지기 ' + Math.max(0, newRows.length - 1) + '행 마이그레이션';
+}
+
+function migrateSheetsToCurrentSchema() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return [
+    migrateOutlineSheet(ss),
+    migrateQASheet(ss),
+    migrateFinalSheet(ss)
+  ].join('\n');
 }
 
 /* ── 기록 저장 ───────────────────────────────────────────── */
