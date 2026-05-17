@@ -275,6 +275,30 @@ input:focus { outline: none; border-color: #e94560; }
   padding: 5px 12px; border-radius: 6px;
   cursor: pointer; font-size: 0.8rem; z-index: 50; font-family: inherit;
 }
+.home-btn {
+  position: fixed; top: 10px; left: 10px;
+  background: #1a1a3e; border: 1px solid #2a2a5a; color: #7070aa;
+  padding: 5px 12px; border-radius: 6px;
+  cursor: pointer; font-size: 0.8rem; z-index: 50; font-family: inherit;
+}
+.home-btn:hover { color: #e94560; border-color: #e94560; }
+
+/* Intro overview */
+.intro-panel {
+  width: 100%; max-width: 600px;
+  background: #1a1a3e; border-radius: 14px;
+  border: 1px solid #2a2a5a; overflow: hidden;
+}
+.intro-table { width: 100%; border-collapse: collapse; }
+.intro-table td { padding: 9px 16px; border-bottom: 1px solid #1e1e4a; vertical-align: middle; }
+.intro-table tr:last-child td { border-bottom: none; }
+.intro-num  { color: #7070aa; width: 30px; text-align: center; font-size: 0.85rem; }
+.intro-name { color: #e0e0ff; font-size: 0.92rem; }
+.intro-time { color: #9090cc; text-align: right; font-size: 0.82rem; white-space: nowrap; }
+.intro-cur td { background: #231a4e; }
+.intro-cur .intro-num  { color: #e94560; font-weight: bold; }
+.intro-cur .intro-name { color: #fff; font-weight: bold; }
+.intro-cur .intro-time { color: #c0c0e0; }
 
 /* Modal */
 .overlay {
@@ -442,12 +466,15 @@ input:focus { outline: none; border-color: #e94560; }
 
 <!-- ══ PROGRESS ══ -->
 <div id="progress-screen" class="screen">
+  <button class="home-btn" onclick="askGoHome()">← 처음으로</button>
   <button class="fs-btn" onclick="toggleFS()">⛶ 전체화면</button>
 
   <div class="stage-bar"   id="stage-bar"></div>
   <div class="topic-bar">주제: <strong id="topic-display"></strong></div>
   <div class="stage-title" id="stage-title"></div>
   <div class="sub-info"    id="sub-info"></div>
+
+  <div id="intro-panel" class="intro-panel" style="display:none"></div>
 
   <div class="timer-num" id="timer-num">00:00</div>
 
@@ -776,10 +803,17 @@ function initStage() {
 }
 
 function buildQ() {
-  answerers=qaUnits();
+  const all=qaUnits();
+  // QA: 반대(con) 먼저, 찬성(pro) 나중
+  if (debateType==='team') {
+    answerers=[...all.filter(u=>u.team==='con'),...all.filter(u=>u.team==='pro'),...all.filter(u=>u.team!=='con'&&u.team!=='pro')];
+  } else {
+    answerers=all;
+  }
+  const curQ=answerers[answererIdx];
   questioners=answerers.map((_,i)=>i).filter(i=>{
     if (i===answererIdx) return false;
-    if (debateType==='team') return answerers[i].team!==answerers[answererIdx].team;
+    if (debateType==='team'&&curQ) return answerers[i].team!==curQ.team;
     return true;
   });
   questionerIdx=0;
@@ -804,6 +838,7 @@ function renderBody() {
   document.getElementById('stage-title').textContent=s.name;
   document.getElementById('qa-panel').style.display='none';
   document.getElementById('judgment-panel').style.display='none';
+  document.getElementById('intro-panel').style.display='none';
 
   // QR 코드: 2번(개요서 작성) / 5번(반론 및 질의응답) / 7번(주장다지기 준비) 단계에 표시
   const QR_STAGE_LABELS = {
@@ -827,6 +862,10 @@ function renderBody() {
 
   if (s.type==='single') {
     sub.innerHTML='';
+    if (curStage===0) {
+      document.getElementById('intro-panel').style.display='';
+      renderIntroPanel();
+    }
 
   } else if (s.type==='speaker-turns') {
     const spkrs=getSpeakers();
@@ -858,32 +897,28 @@ function renderQA() {
     panel.innerHTML=`<div style="font-size:1.8rem;color:#9090cc;text-align:center;">질의응답 완료</div>`;
     return;
   }
-  const a=answerers[answererIdx];
-  const qp=answerers[questioners[questionerIdx]];
-  const isTeamUnit=a.unitType==='team';
+  const q=answerers[answererIdx];
+  const isTeamUnit=q.unitType==='team';
   const teamOf=(p)=>p.unitType==='team'
     ?metaOf(p)
     :(debateType==='team'?`${p.number}번 · ${teamLabel(p)}`:`${p.number}번`);
 
+  const opposingChips=questioners.map((qi)=>{
+    const p=answerers[qi];
+    return `<span class="q-chip cur">${p.unitType==='team'?esc(p.name):`${p.number}번 ${esc(p.name)}`}</span>`;
+  }).join('');
+
   panel.innerHTML=`
     <div class="qa-cards">
-      <div class="qa-card answerer">
-        <div class="qa-role">${isTeamUnit?'답변팀':'답변자'} (${answererIdx+1}/${answerers.length})</div>
-        <div class="qa-name">${esc(a.name)}</div>
-        <div class="qa-team">${teamOf(a)}</div>
+      <div class="qa-card answerer" style="flex:1.4;">
+        <div class="qa-role">${isTeamUnit?'질문팀':'질문자'} (${answererIdx+1}/${answerers.length})</div>
+        <div class="qa-name">${esc(q.name)}</div>
+        <div class="qa-team">${teamOf(q)}</div>
       </div>
       <div class="qa-card questioner">
-        <div class="qa-role">현재 ${isTeamUnit?'질문팀':'질문자'}</div>
-        <div class="qa-name">${qp?esc(qp.name):'—'}</div>
-        <div class="qa-team">${qp?teamOf(qp):''}</div>
+        <div class="qa-role">질문 대상 ${isTeamUnit?'팀':'· 상대팀'}</div>
+        <div class="q-queue" style="margin-top:10px;justify-content:center;">${opposingChips}</div>
       </div>
-    </div>
-    <div class="q-queue">
-      ${questioners.map((qi,idx)=>{
-        const p=answerers[qi];
-        const cls=idx<questionerIdx?'done':idx===questionerIdx?'cur':'';
-        return `<span class="q-chip ${cls}">${p.unitType==='team'?esc(p.name):`${p.number}번 ${esc(p.name)}`}</span>`;
-      }).join('')}
     </div>`;
 }
 
@@ -1069,8 +1104,7 @@ function renderCtrl() {
     if (s.type==='speaker-turns')
       html+=`<button class="ctrl-btn" onclick="skipSpeaker()">다음 발표자</button>`;
     if (s.type==='qa-rotation') {
-      html+=`<button class="ctrl-btn" onclick="doNextQ()">질문자 넘기기</button>`;
-      html+=`<button class="ctrl-btn" onclick="skipAnswerer()">다음 답변자</button>`;
+      html+=`<button class="ctrl-btn" onclick="skipAnswerer()">다음 질문자</button>`;
     }
   }
   document.getElementById('ctrl-bar').innerHTML=html;
@@ -1146,6 +1180,41 @@ function skipAnswerer() {
 /* ── NAVIGATION ───────────────────────────────────────── */
 let modalAction=null;
 
+function stageTimeStr(s, i) {
+  if (s.type==='judgment') return '—';
+  const t=stageTimes[i];
+  const fmtT=(sec)=>{const m=Math.floor(sec/60),s2=sec%60;return m>0?`${m}분${s2?' '+s2+'초':''}`:s2+'초';};
+  if (s.type==='single') return fmtT(t);
+  const units=s.type==='speaker-turns'?turnUnits():qaUnits();
+  const isTeam=units.length>0&&units[0].unitType==='team';
+  const label=s.type==='speaker-turns'?(isTeam?'팀당':'1인당'):(isTeam?'팀당':'질문자당');
+  const unit=isTeam?'팀':'명';
+  return `${label} ${fmtT(t)} × ${units.length}${unit} = 총 ${fmtT(t*units.length)}`;
+}
+
+function renderIntroPanel() {
+  const typeChip=(s)=>{
+    if (s.type==='speaker-turns') return `<span style="font-size:0.72rem;color:#5dade2;background:#1a3a5c;border-radius:8px;padding:1px 6px;margin-left:6px;">개별</span>`;
+    if (s.type==='qa-rotation')   return `<span style="font-size:0.72rem;color:#f39c12;background:#4a3000;border-radius:8px;padding:1px 6px;margin-left:6px;">질의응답</span>`;
+    if (s.type==='judgment')      return `<span style="font-size:0.72rem;color:#2ecc71;background:#1e4d1e;border-radius:8px;padding:1px 6px;margin-left:6px;">판정</span>`;
+    return '';
+  };
+  const rows=activeStages.map((s,i)=>`
+    <tr class="${i===curStage?'intro-cur':''}">
+      <td class="intro-num">${i+1}</td>
+      <td class="intro-name">${esc(s.name)}${typeChip(s)}</td>
+      <td class="intro-time">${stageTimeStr(s,i)}</td>
+    </tr>`).join('');
+  document.getElementById('intro-panel').innerHTML=`<table class="intro-table">${rows}</table>`;
+}
+
+function askGoHome() {
+  document.getElementById('modal-title').textContent='처음으로 돌아갈까요?';
+  document.getElementById('modal-body').textContent='설정 화면으로 이동합니다. 현재 토론 진행 상태는 저장되지 않습니다.';
+  modalAction='home';
+  document.getElementById('modal').classList.add('show');
+}
+
 function askNext() {
   const isLast=curStage===activeStages.length-1;
   document.getElementById('modal-title').textContent=isLast?'토론을 완료할까요?':'다음 단계로 이동할까요?';
@@ -1168,6 +1237,7 @@ function doConfirm() {
   closeModal();
   if      (modalAction==='next'){curStage++;initStage();}
   else if (modalAction==='prev'){curStage--;initStage();}
+  else if (modalAction==='home'){goSettings();}
   else { clearInterval(timerId);alarm();setTimeout(alarm,900);showScreen('done-screen'); }
 }
 function toggleFS() {
