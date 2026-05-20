@@ -2,13 +2,13 @@
 
 // 단계별 시트 정의: name=시트명, headers=열 제목
 var STAGE_SHEETS = {
-  '개요서 작성': {
+  '주장 펼치기': {
     name:    '개요서',
-    headers: ['제출시각','이름','입장','주장','근거','예상반론'],
+    headers: ['제출시각','이름','입장','주장','이유 및 근거','예상반론'],
     widths:  [160, 100, 80, 280, 400, 280]
   },
-  '반론 및 질의응답': {
-    name:    '반론 및 질의응답',
+  '반론하기': {
+    name:    '반론하기',
     headers: ['제출시각','이름','질문','예상반론 및 답변'],
     widths:  [160, 100, 320, 400]
   },
@@ -81,7 +81,7 @@ function migrateOutlineSheet(ss) {
   var lastRow = sheet.getLastRow();
   var lastCol = sheet.getLastColumn();
   var data = lastRow > 0 ? sheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
-  var newRows = [STAGE_SHEETS['개요서 작성'].headers];
+  var newRows = [STAGE_SHEETS['주장 펼치기'].headers];
 
   for (var r = 1; r < data.length; r++) {
     var row = data[r];
@@ -97,20 +97,20 @@ function migrateOutlineSheet(ss) {
 
   sheet.clear();
   if (newRows.length) sheet.getRange(1, 1, newRows.length, newRows[0].length).setValues(newRows);
-  syncSheetSchema(sheet, STAGE_SHEETS['개요서 작성']);
+  syncSheetSchema(sheet, STAGE_SHEETS['주장 펼치기']);
   return '개요서 ' + Math.max(0, newRows.length - 1) + '행 마이그레이션';
 }
 
 function migrateQASheet(ss) {
-  var oldSheet = ss.getSheetByName('질의응답');
-  var newSheet = ss.getSheetByName('반론 및 질의응답');
+  var oldSheet = ss.getSheetByName('질의응답') || ss.getSheetByName('반론 및 질의응답');
+  var newSheet = ss.getSheetByName('반론하기');
   if (oldSheet && !newSheet) {
-    oldSheet.setName('반론 및 질의응답');
+    oldSheet.setName('반론하기');
     newSheet = oldSheet;
   }
-  if (!newSheet) newSheet = ss.insertSheet('반론 및 질의응답');
-  syncSheetSchema(newSheet, STAGE_SHEETS['반론 및 질의응답']);
-  return '반론 및 질의응답 시트 동기화';
+  if (!newSheet) newSheet = ss.insertSheet('반론하기');
+  syncSheetSchema(newSheet, STAGE_SHEETS['반론하기']);
+  return '반론하기 시트 동기화';
 }
 
 function migrateFinalSheet(ss) {

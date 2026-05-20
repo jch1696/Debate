@@ -430,7 +430,7 @@ input:focus { outline: none; border-color: #e94560; }
       학생 기록 앱 <span class="badge">선택사항</span>
     </div>
     <p style="color:#7070aa;font-size:0.85rem;margin-bottom:12px;">
-      구글 앱스크립트 웹앱 URL을 입력하면 <strong style="color:#9090cc">개요서 작성 · 반론 및 질의응답 · 주장다지기 준비</strong> 단계에서 QR 코드가 자동 표시됩니다.<br>
+      구글 앱스크립트 웹앱 URL을 입력하면 <strong style="color:#9090cc">주장 펼치기 · 반론하기 · 주장다지기 준비</strong> 단계에서 QR 코드가 자동 표시됩니다.<br>
       학생들이 태블릿으로 스캔해 각 단계별 내용을 기록·제출하고, 선생님은 구글 스프레드시트에서 실시간 확인할 수 있습니다.
     </p>
     <input type="text" id="outline-url-input" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%">
@@ -519,11 +519,11 @@ input:focus { outline: none; border-color: #e94560; }
 /* ── STAGE DEFINITIONS ────────────────────────────────── */
 const BASE_STAGES = [
   { type:'single',        name:'안내',           short:'안내',       def:180 },
-  { type:'single',        name:'개요서 작성',     short:'개요서',     def:600 },
+  { type:'single',        name:'주장 펼치기',     short:'주장펼치기', def:600 },
   { type:'single',        name:'토론 준비',       short:'준비',       def:300 },
   { type:'speaker-turns', name:'주장 발표',       short:'주장',       def:120 },
-  { type:'single',        name:'반론 및 질의응답', short:'반론QA',     def:180 },
-  { type:'qa-rotation',   name:'반론 및 질의응답', short:'반론QA',     def:180 },
+  { type:'single',        name:'반론하기',         short:'반론하기',   def:180 },
+  { type:'qa-rotation',   name:'반론하기',         short:'반론하기',   def:180 },
   { type:'single',        name:'주장다지기 준비', short:'다지기준비', def:180 },
   { type:'speaker-turns', name:'주장다지기',      short:'다지기',     def:60  },
 ];
@@ -710,8 +710,9 @@ function setSec(i,v){ stageTimes[i]=Math.floor(stageTimes[i]/60)*60+Math.min(59,
 function normalizeStageNames(names) {
   const list=(names&&names.length===BASE_STAGES.length)?names:BASE_STAGES.map(s=>s.name);
   return list.map((name,i)=>{
-    if (i===4&&(name==='질의응답 준비'||name==='QA준비')) return '반론 및 질의응답';
-    if (i===5&&name==='질의응답') return '반론 및 질의응답';
+    if (i===1&&name==='개요서 작성') return '주장 펼치기';
+    if (i===4&&(name==='질의응답 준비'||name==='QA준비'||name==='반론 및 질의응답')) return '반론하기';
+    if (i===5&&(name==='질의응답'||name==='반론 및 질의응답')) return '반론하기';
     return name;
   });
 }
@@ -842,8 +843,8 @@ function renderBody() {
 
   // QR 코드: 2번(개요서 작성) / 5번(반론 및 질의응답) / 7번(주장다지기 준비) 단계에 표시
   const QR_STAGE_LABELS = {
-    1: '태블릿으로 QR 코드를 스캔하여<br>개요서를 작성·제출하세요',
-    4: '태블릿으로 QR 코드를 스캔하여<br>반론 및 질의응답 내용을 기록하세요',
+    1: '태블릿으로 QR 코드를 스캔하여<br>주장 내용을 작성·제출하세요',
+    4: '태블릿으로 QR 코드를 스캔하여<br>반론 내용을 기록하세요',
     6: '태블릿으로 QR 코드를 스캔하여<br>최종 주장을 기록·제출하세요',
   };
   const qrPanel=document.getElementById('qr-panel');
